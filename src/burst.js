@@ -31,7 +31,48 @@ export function judge(watch) {
   if (watch.poor) return null
   const look = grow(watch)
   if (!look) return null
-  return { time: watch.time, x: watch.x, y: watch.y, ...look, most: watch.most, rise: watch.seed.rise, last: watch.rays.at(-1).time - watch.time, watch }
+  const burst = { time: watch.time, x: watch.x, y: watch.y, ...look, rise: watch.seed.rise, start: startsSmall(watch), watch }
+  burst.points = points(burst)
+  return burst
+}
+
+// A burst starts at one point. When all stars of an old one change their colour, the new light
+// is everywhere at once. This is the part of the first light that is near the middle.
+function startsSmall({ rays, unit, time }) {
+  let near = 0, all = 0
+  for (const { time: now, ray, far } of rays) {
+    const age = now - time
+    if (age > 0.05) break
+    const front = (9 + 120 * age) * unit
+    for (let s = 0; s < RAYS; s++) for (let r = 0; r < Math.min(far, 45 * unit); r++) {
+      const v = ray[s * far + r]
+      if (v < 14) continue
+      all += v
+      if (r < front) near += v
+    }
+  }
+  return all ? near / all : 0
+}
+
+// How much speaks for a burst; above 0 it is one. The numbers come from evenings made by the
+// program in test/, other ones than those of the test.
+function points(b) {
+  return 3.2 * Math.log(b.rise / 30) + 6.3 * b.fit + 3.9 * b.top - 3.1 * b.lean + 8.5 * Math.min(0.9, b.start) - 15.8
+}
+
+// Two seeds of the same burst: keep the better one.
+export function alone(bursts) {
+  const list = [...bursts].sort((a, b) => b.points - a.points), out = []
+  for (const b of list) {
+    const twin = out.some(o => {
+      const x = o.x - b.x, y = o.y - b.y, away = Math.hypot(x, y)
+      if (Math.abs(o.time - b.time) > 0.13 || away > Math.max(9 * b.watch.unit, 0.45 * o.size)) return false
+      // Seen from a wrong middle a burst is lopsided, and leans towards the right one.
+      return away < 6 * b.watch.unit || (b.leanX * x + b.leanY * y) / away > 0.35 * away
+    })
+    if (!twin) out.push(b)
+  }
+  return out.sort((a, b) => a.time - b.time)
 }
 
 export function grow(watch) {
@@ -89,7 +130,10 @@ export function grow(watch) {
   let gap = Infinity
   for (let k = 0; k < rays.length; k++) if (ages[k] > 0.03 && ages[k] < 0.45) gap = Math.min(gap, inside[k])
   const strong = half.map(s => s.size).sort((a, b) => a - b)
+  let leanX = 0, leanY = 0
+  best.sides.forEach((side, s) => { leanX += 2 * side.fit * side.size * RAY_X[s] / (sum || 1); leanY += 2 * side.fit * side.size * RAY_Y[s] / (sum || 1) })
   return {
+    leanX, leanY,
     fit: mean(seen, s => s.fit), still: mean(seen, s => s.still), top: mean(half, s => s.fit), topStill: mean(half, s => s.still),
     lean: sum ? Math.hypot(ax, ay) / sum : 1, steady: first ? gap / first : 0, seen: seen.length,
     tau: best.tau, sides: best.sides, samples: picked.length, size: strong[Math.floor(strong.length / 2)],

@@ -12,6 +12,7 @@ import { RAYS, HUES, glance, firstLook, judge, run } from './burst.js'
 import { steadyHand } from './steady.js'
 
 
+const SOFT = +(globalThis.process?.env.SOFT ?? 1)
 export function watchFilm(width, height, log = null) {
   const count = width * height
   const unit = Math.max(width, height) / 320
@@ -27,7 +28,7 @@ export function watchFilm(width, height, log = null) {
   let open = []
   const found = [], all = []
   let burnt = [] // where a burst was a moment ago: falling embers and smoke
-  const rise = new Uint8Array(cw * ch), rough = new Uint16Array(cw * ch), highMost = new Uint8Array(cw * ch), lowMost = new Uint8Array(cw * ch)
+  const rise = new Uint8Array(cw * ch), rough = new Uint16Array(cw * ch), highMost = new Uint8Array(cw * ch), lowMost = new Uint8Array(cw * ch), softMostHigh = new Uint8Array(cw * ch), softMostLow = new Uint8Array(cw * ch)
   let last = -Infinity
 
   function picture(data, time) {
@@ -36,6 +37,7 @@ export function watchFilm(width, height, log = null) {
     const now = pool.pop() ?? {
       rgb: new Uint8Array(count * 3),
       high: new Uint8Array(cw * ch), low: new Uint8Array(cw * ch), highNear: new Uint8Array(cw * ch), lowNear: new Uint8Array(cw * ch),
+      highSoft: new Uint8Array(cw * ch), lowSoft: new Uint8Array(cw * ch), highSoftNear: new Uint8Array(cw * ch), lowSoftNear: new Uint8Array(cw * ch),
     }
     now.time = time
     take(data, now.rgb, count)
@@ -69,7 +71,11 @@ export function watchFilm(width, height, log = null) {
     let before = past.filter((p, i) => now.time - p.time < 0.13 || i >= past.length - 2)
     if (before.length > 5) before = before.filter((p, i) => (before.length - 1 - i) % 2 === 0) // 60 pictures a second
     const { high, low } = now, n = high.length
-    highMost.fill(0); lowMost.fill(0)
+    highMost.fill(0); lowMost.fill(0); softMostHigh.fill(0); softMostLow.fill(0)
+    for (const { highSoftNear, lowSoftNear } of before) for (let i = 0; i < n; i++) {
+      if (highSoftNear[i] > softMostHigh[i]) softMostHigh[i] = highSoftNear[i]
+      if (lowSoftNear[i] > softMostLow[i]) softMostLow[i] = lowSoftNear[i]
+    }
     for (const { highNear, lowNear } of before) for (let i = 0; i < n; i++) {
       if (highNear[i] > highMost[i]) highMost[i] = highNear[i]
       if (lowNear[i] > lowMost[i]) lowMost[i] = lowNear[i]
@@ -82,7 +88,10 @@ export function watchFilm(width, height, log = null) {
       a = b; b = c
     }
     const list = []
-    for (let i = cw; i < n - cw - 1; i++) rise[i] = (rough[i - cw + 1] + rough[i + 1] + rough[i + cw + 1]) / 9
+    for (let i = cw; i < n - cw - 1; i++) {
+      const a = (rough[i - cw + 1] + rough[i + 1] + rough[i + cw + 1]) / 9, b = Math.max(now.highSoft[i] - softMostHigh[i], now.lowSoft[i] - softMostLow[i]) * SOFT
+      rise[i] = a > b ? a : b
+    }
     for (let y = 1; y < ch - 1; y++) for (let x = 1, i = y * cw + 1; x < cw - 1; x++, i++) {
       const v = rise[i]
       if (v < 12) continue
@@ -199,15 +208,15 @@ export function watchFilm(width, height, log = null) {
     if (watch.over || now.time < watch.time || (watch.rays.length && now.time <= watch.rays.at(-1).time)) return
     const age = now.time - watch.time
     // Until the first look nobody knows how fast it grows; then the view follows its size.
-    const far = Math.min(reach, Math.ceil(watch.size ? 1.3 * watch.size * run(age + 0.05, watch.tau) + 9 * unit : (12 + 190 * (age + 0.05)) * unit))
-    const ray = new Uint8Array(RAYS * far), hues = new Float32Array(HUES + 2)
+    const far = Math.min(reach, Math.ceil(watch.size ? 1.5 * watch.size * run(age + 0.05, watch.tau) + 9 * unit : (12 + 190 * (age + 0.05)) * unit))
+    const fine = new Uint8Array(2 * RAYS * far), hues = new Float32Array(HUES + 2)
     const { rgb } = now, { before } = watch
     const cx = Math.floor(watch.x + now.x), cy = Math.floor(watch.y + now.y), side = 2 * reach + 1
     // The picture from before the burst, moved like this one.
     const mx = Math.round(now.x - watch.beforeX), my = Math.round(now.y - watch.beforeY), back = (my * width + mx) * 3, limit = before.length - 3
     watch.now = far
     const y0 = Math.max(0, cy - far + 1), y1 = Math.min(height - 1, cy + far - 1), x0 = Math.max(0, cx - far + 1), x1 = Math.min(width - 1, cx + far - 1)
-    let sum = 0
+    let sum = 0, low = 0
     for (let y = y0; y <= y1; y++) {
       let k = (y - cy + reach) * side + (x0 - cx + reach), i = (y * width + x0) * 3
       for (let x = x0; x <= x1; x++, k++, i += 3) {
@@ -219,14 +228,17 @@ export function watchFilm(width, height, log = null) {
         const r = table.far[k]
         if (r >= far) continue
         const at = table.side[k] * far + r
-        if (v > ray[at]) ray[at] = v
+        if (v > fine[at]) fine[at] = v
         sum += v
-        if (v > 14) addHue(hues, rgb[i], rgb[i + 1], rgb[i + 2], v)
+        low += v * (y - cy)
+        if (v > 14) addHue(hues, rgb[i], rgb[i + 1], rgb[i + 2], before[q], before[q + 1], before[q + 2])
       }
     }
+    const ray = new Uint8Array(RAYS * far)
+    for (let s = 0, i = 0; s < RAYS; s++) for (let r = 0, q = 2 * s * far; r < far; r++, q++, i++) ray[i] = fine[q] > fine[q + far] ? fine[q] : fine[q + far]
     let sparks = 0
     if (age > 0.3) for (const n of news) if (Math.hypot(n.x - watch.x, n.y - watch.y) < far) sparks++
-    watch.rays.push({ time: now.time, ray, sum, far, hues, sparks })
+    watch.rays.push({ time: now.time, ray, fine, sum, low: sum ? low / sum : 0, far, hues, sparks })
     if (age < 1.2 || watch.size) watch.most = Math.max(watch.most, sum)
     // Over when the light has been gone for a while.
     if (sum < watch.most * 0.02 || sum < 100) watch.dark ||= now.time
@@ -258,18 +270,24 @@ function rayTable(reach) {
   for (let y = -reach; y <= reach; y++) for (let x = -reach; x <= reach; x++) {
     const i = (y + reach) * side + x + reach
     table.far[i] = Math.round(Math.hypot(x, y))
-    table.side[i] = Math.floor((Math.atan2(-y, x) / (2 * Math.PI) + 1) * RAYS + 0.5) % RAYS
+    // The fine directions are half as wide; two of them make one of the RAYS.
+    table.side[i] = Math.floor(((Math.atan2(-y, x) / (2 * Math.PI) + 1) * RAYS + 0.5) * 2) % (2 * RAYS)
   }
   return table
 }
 
-function addHue(hues, r, g, b, weight) {
-  const high = Math.max(r, g, b), low = Math.min(r, g, b), d = high - low
+const LIGHT = Float32Array.from({ length: 256 }, (_, i) => (i / 255) ** 2.2)
+function addHue(hues, r, g, b, r0, g0, b0) {
+  // The colour of the light that came on top of what was there.
+  const x = LIGHT[r] - LIGHT[r0], y = LIGHT[g] - LIGHT[g0], z = LIGHT[b] - LIGHT[b0]
+  const R = x > 0 ? Math.sqrt(x) : 0, G = y > 0 ? Math.sqrt(y) : 0, B = z > 0 ? Math.sqrt(z) : 0 // nearly the picture's own scale
+  const high = Math.max(R, G, B), low = Math.min(R, G, B), d = high - low
+  if (high <= 0) return
   // A pixel that is full in its strongest colour has lost its hue in part.
-  const w = weight * (high > 250 ? 0.1 : 1)
+  const w = high * (Math.max(r, g, b) > 248 ? 0.05 : 1)
   if (d < 0.2 * high) { hues[HUES] += w; return }
-  const h = high === r ? ((g - b) / d + 6) % 6 : high === g ? (b - r) / d + 2 : (r - g) / d + 4
-  hues[Math.floor(h * HUES / 6) % HUES] += w * d / high
+  const h = high === R ? ((G - B) / d + 6) % 6 : high === G ? (B - R) / d + 2 : (R - G) / d + 4
+  hues[Math.floor(h * HUES / 6) % HUES] += w
 }
 
 function take(data, rgb, count) {
@@ -294,6 +312,17 @@ function coarse(now, width, cell, cw, ch) {
   }
   widen(high, now.highNear, cw, ch)
   widen(low, now.lowNear, cw, ch)
+  soften(high, now.highSoft, cw, ch)
+  soften(low, now.lowSoft, cw, ch)
+  widen(now.highSoft, now.highSoftNear, cw, ch)
+  widen(now.lowSoft, now.lowSoftNear, cw, ch)
+}
+
+function soften(from, to, cw, ch) {
+  // Means of 3 x 3 cells.
+  for (let y = 1; y < ch - 1; y++) for (let x = 1, i = y * cw + 1; x < cw - 1; x++, i++) {
+    to[i] = (from[i - cw - 1] + from[i - cw] + from[i - cw + 1] + from[i - 1] + from[i] + from[i + 1] + from[i + cw - 1] + from[i + cw] + from[i + cw + 1]) / 9
+  }
 }
 
 const row = new Uint8Array(1 << 20)

@@ -53,6 +53,7 @@ function show(evenings) {
   console.log(`
   found ${of(n.found, n.truth)}, invented ${n.invented}, within one picture ${of(n.picture, n.found)}
   distance: evenings right ${n.right}, not sure ${n.unsure}, wrong ${n.wrong} of ${n.hearable} where a bang can be heard; single bursts ${n.bangsRight} right, ${n.bangsWrong} wrong, ${n.bangs} hearable
+  the right bang is among the three choices of a burst in ${of(n.choice, n.bangs)}, the first one in ${n.first}; when a person picks it for one burst, ${n.picked} of ${n.hearable} evenings are right
   distance of bursts without a bang of their own, taken from the others ("about"): ${of(n.placeRight, n.place)} right
   width: where the finder says it is sure ${of(n.sureWideRight, n.sureWide)} right; in metres with its own distance ${of(n.wide, n.wideAll)}, height ${of(n.high, n.wideAll)}
   colour: one of the colours of the burst ${of(n.anyColour, n.found)}

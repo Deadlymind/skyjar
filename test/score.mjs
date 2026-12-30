@@ -22,10 +22,17 @@ export function runEvening(seed, wish = {}, { finder = watchShow, change = null 
     pictures++
   }
   const sound = evening.sound(), start = performance.now()
-  const { bursts, places } = show.end({ sound, rate: evening.rate, celsius: evening.typedWarmth })
+  const answer = show.end({ sound, rate: evening.rate, celsius: evening.typedWarmth }), { bursts, places } = answer
+  const end = performance.now() - start, truth = wish.empty ? [] : evening.truth, { width, height } = evening
   const view = { width: evening.width, height: evening.height, angle: angleOf(evening), ground: evening.groundY }
   for (const b of bursts) if (b.distance) Object.assign(b, metres(b, b.distance, view))
-  return { seed, fps: evening.nominal, step: 1 / evening.nominal, width: evening.width, height: evening.height, truth: wish.empty ? [] : evening.truth, already: evening.already.length, bursts, places, pictures, spent, end: performance.now() - start }
+  // A person listens to the choices of one burst and picks its bang.
+  let picked = null
+  for (const [b, t] of pairUp({ bursts, truth, width, height })) {
+    const right = t.heard && b.choices.find(c => closeTo(c.distance, t.distance))
+    if (right) { picked = answer.pick(b, right.delay).bursts; break }
+  }
+  return { seed, step: 1 / evening.nominal, width, height, truth, bursts, places, picked, pictures, spent, end }
 }
 
 // Every found burst with the true one it belongs to, one to one.
@@ -47,13 +54,21 @@ export function pairUp({ bursts, truth, width, height }) {
 const turn = (a, b) => Math.abs(((a - b + 540) % 360) - 180)
 const closeTo = (a, b) => Math.abs(a - b) <= Math.max(15, 0.05 * b)
 
+// How well an evening did with its distances. It is right when no given number is wrong and at
+// least half of the bangs that can be heard have led to one.
+function distancesOf({ truth, width, height }, bursts) {
+  const pairs = pairUp({ bursts, truth, width, height }), own = b => b.from === 'bang' || b.from === 'person'
+  const right = pairs.filter(([b, t]) => own(b) && closeTo(b.distance, t.distance)).length, wrong = bursts.filter(own).length - right
+  const heard = pairs.filter(([, t]) => t.heard).length
+  return { right, wrong, heard, word: wrong ? 'wrong' : !truth.some(t => t.heard) ? 'nothing to hear' : right >= Math.max(1, Math.ceil(heard / 2)) ? 'right' : 'not sure' }
+}
+
 export function score(evenings) {
-  const n = { truth: 0, found: 0, invented: 0, told: 0, moment: 0, picture: 0, radius: 0, wide: 0, wideAll: 0, sureWide: 0, sureWideRight: 0, high: 0, colour: 0, anyColour: 0, kind: 0, hearable: 0, right: 0, wrong: 0, unsure: 0, bangs: 0, bangsRight: 0, bangsWrong: 0, place: 0, placeRight: 0 }
+  const n = { truth: 0, found: 0, invented: 0, told: 0, moment: 0, picture: 0, radius: 0, wide: 0, wideAll: 0, sureWide: 0, sureWideRight: 0, high: 0, colour: 0, anyColour: 0, kind: 0, hearable: 0, right: 0, wrong: 0, unsure: 0, bangs: 0, bangsRight: 0, bangsWrong: 0, place: 0, placeRight: 0, choice: 0, first: 0, picked: 0 }
   const rows = []
   for (const e of evenings) {
     const pairs = pairUp(e)
     n.truth += e.truth.length; n.told += e.bursts.length; n.found += pairs.length; n.invented += e.bursts.length - pairs.length
-    let bangs = 0, right = 0, wrong = 0
     for (const [b, t] of pairs) {
       const off = Math.abs(b.time - t.time)
       n.moment += off <= Math.max(0.04, e.step); n.picture += off <= e.step
@@ -65,23 +80,18 @@ export function score(evenings) {
       n.colour += white(main) ? hue === null : hue != null && turn(hue, main.hue) <= 20
       n.anyColour += hue === null ? t.colours.some(white) : hue !== undefined && t.colours.some(d => !white(d) && turn(d.hue, hue) <= 20)
       n.kind += b.kind === t.kind
-      if (t.heard) bangs++
-      if (b.from === 'bang') { if (closeTo(b.distance, t.distance)) right++; else wrong++ }
       if (b.from === 'place') { n.place++; n.placeRight += closeTo(b.distance, t.distance) }
+      if (t.heard) { n.choice += b.choices?.some(c => closeTo(c.distance, t.distance)) ?? false; n.first += b.choices?.[0] ? closeTo(b.choices[0].distance, t.distance) : false }
     }
-    // An invented burst with a distance is a wrong number too.
-    wrong += e.bursts.filter(b => b.from === 'bang' && !pairs.some(([p]) => p === b)).length
-    const hearable = e.truth.filter(t => t.heard).length
-    let word = 'nothing to hear'
-    if (hearable) {
+    const { right, wrong, heard, word } = distancesOf(e, e.bursts)
+    if (e.truth.some(t => t.heard)) {
       n.hearable++
-      // An evening is right when no given number is wrong and at least half of what can be heard
-      // has its number.
-      word = wrong ? 'wrong' : right >= Math.max(1, Math.ceil(bangs / 2)) ? 'right' : 'not sure'
-      if (word === 'wrong') n.wrong++; else if (word === 'right') n.right++; else n.unsure++
-    } else if (wrong) { n.wrong++; word = 'wrong' }
-    n.bangs += bangs; n.bangsRight += right; n.bangsWrong += wrong
-    rows.push({ seed: e.seed, found: `${pairs.length}/${e.truth.length}`, invented: e.bursts.length - pairs.length, word, right, wrong, hearable })
+      n.right += word === 'right'; n.unsure += word === 'not sure'
+      n.picked += word === 'right' || (!!e.picked && distancesOf(e, e.picked).word === 'right')
+    }
+    n.wrong += word === 'wrong'
+    n.bangs += heard; n.bangsRight += right; n.bangsWrong += wrong
+    rows.push({ seed: e.seed, found: `${pairs.length}/${e.truth.length}`, invented: e.bursts.length - pairs.length, word })
   }
   return { n, rows }
 }

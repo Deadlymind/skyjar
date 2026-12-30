@@ -1,0 +1,53 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>SkyJar. Film a firework, keep it in a jar</title>
+<meta name="description" content="SkyJar watches the film of your firework, listens how late the bang comes, tells you how far away and how wide each burst was, and keeps it in a glass jar. Free, no account, your film stays on your device.">
+<meta name="theme-color" content="#0a1026">
+<link rel="canonical" href="https://skyjar.deadlymind.com/">
+<meta property="og:title" content="SkyJar. Film a firework, keep it in a jar">
+<meta property="og:description" content="The app listens how late the bang comes and tells you how far away each burst was.">
+<meta property="og:image" content="https://skyjar.deadlymind.com/share.jpg">
+<meta property="og:url" content="https://skyjar.deadlymind.com/">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="icon-180.png">
+<link rel="manifest" href="app.webmanifest">
+<link rel="preload" href="fonts/outfit.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="styles/main.css">
+<link rel="modulepreload" href="vendor/three.module.min.js">
+<script type="module" src="src/app.js"></script>
+</head>
+<body data-state="example">
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <defs>
+    <symbol id="i-film" viewBox="0 0 24 24"><rect x="3.5" y="6.5" width="12" height="11" rx="2"/><path d="m15.5 10.8 5-2.8v8l-5-2.8"/></symbol>
+  </defs>
+</svg>
+<a class="skip" href="#words">Skip to the tool</a>
+<header>
+  <a class="mark" href="./">SkyJar</a>
+  <nav>
+    <a href="#how" data-say="navHow"></a>
+    <a href="#shelf" data-say="navShelf" id="to-shelf" hidden></a>
+  </nav>
+</header>
+<main>
+  <section class="window">
+    <canvas id="sill" tabindex="0" role="img"></canvas>
+    <div id="words"></div>
+    <input id="file" type="file" accept="video/*" hidden>
+    <p id="status" class="hide" role="status"></p>
+  </section>
+  <section class="wall">
+    <h2 data-say="lineHead"></h2>
+    <p class="why" data-say="lineText"></p>
+    <div id="line" role="group" aria-label="The time line of the film"></div>
+    <p id="tell" aria-live="polite"></p>
+  </section>
+</main>
+<footer><p data-say="footer"></p><p><a href="https://github.com/Deadlymind/skyjar" data-say="code"></a><a href="https://deadlymind.com/en/loadout" data-say="more"></a></p></footer>
+</body>
+</html>

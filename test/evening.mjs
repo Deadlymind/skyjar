@@ -165,7 +165,7 @@ function flight({ list, speeds, diameter, burn, wind, start, life }) {
 
 // ---------------------------------------------------------------- one shell
 
-function makeShell(kind, at, time, calibre, evening, r) {
+function makeShell(kind, at, time, calibre, evening, r, own = {}) {
   const wide = 0.38 * Math.pow(calibre, 1.2) * r.roll(0.82, 1.18) * { round: 1, ring: 0.85, willow: 1, palm: 0.95, crackling: 0.9 }[kind]
   const radius = wide / 2
   const burn = {
@@ -190,7 +190,7 @@ function makeShell(kind, at, time, calibre, evening, r) {
   const bright = evening.bright * r.log(0.6, 1.7)
   const names = Object.keys(COLOURS)
   const vivid = ['red', 'red', 'green', 'green', 'blue', 'violet', 'pink', 'yellow', 'orange', 'aqua', 'white', 'gold']
-  const main = dye({
+  const main = own.colour ? dye(own.colour, r) : dye({
     round: () => r.pick(vivid), ring: () => r.pick(vivid),
     willow: () => r.pick(['gold', 'gold', 'gold', 'orange', 'white']),
     palm: () => r.pick(['gold', 'gold', 'orange', 'white', 'green', 'red', 'violet']),
@@ -223,7 +223,8 @@ function makeShell(kind, at, time, calibre, evening, r) {
   if (trail) trail.dye = kind === 'willow' || r.chance(0.4) ? main : dye(r.pick(['gold', 'gold', 'white']), r)
 
   let second = null
-  if ((kind === 'round' || kind === 'ring') && r.chance(0.3)) second = dye(r.pick(names.filter(n => n !== main.name)), r)
+  if (own.colour) second = own.second ? dye(own.second, r) : null
+  else if ((kind === 'round' || kind === 'ring') && r.chance(0.3)) second = dye(r.pick(names.filter(n => n !== main.name)), r)
   const power = { round: 1, ring: 1.2, willow: 0.35, palm: 2.4, crackling: 0.8 }[kind]
   const crackle = kind === 'crackling' ? { each: r.whole(4, 11), last: r.roll(0.5, 1.4), power: r.roll(3, 9), dye: dye(r.pick(['white', 'gold']), r) } : null
   const change = second ? r.roll(0.4, 0.65) : 0
@@ -265,6 +266,8 @@ function makeShell(kind, at, time, calibre, evening, r) {
 
 const KINDS = ['round', 'round', 'round', 'round', 'ring', 'ring', 'willow', 'willow', 'palm', 'palm', 'crackling', 'crackling']
 
+// `wish` fixes what chance would decide. `wish.plan` names every shell of the evening, for the
+// example film of the page: [{ time, kind, far, calibre, side, colour, second }].
 export function makeEvening(seed, wish = {}) {
   const r = dice(seed, 'plan')
   const nominal = wish.fps ?? r.pick([24, 24, 24, 30, 30, 30, 30, 60])
@@ -312,6 +315,10 @@ export function makeEvening(seed, wish = {}) {
   })
 
   // Where: heights by calibre, some metres left and right.
+  if (wish.plan) {
+    sites.splice(0, 9, ...[...new Set(wish.plan.map(p => p.far))].map(far => ({ far, side: wish.plan.find(p => p.far === far).side ?? 0, ...shellsAt(far) })))
+    plans.splice(0, 99, ...wish.plan.map((p, i) => ({ i, time: p.time, s: sites.findIndex(s => s.far === p.far), calibre: p.calibre, kind: p.kind, colour: p.colour, second: p.second })))
+  }
   const lean = r.roll(0.12, 0.5)
   const place = plan => {
     const site = sites[plan.s]
@@ -339,7 +346,7 @@ export function makeEvening(seed, wish = {}) {
     if (!inside(plan.at)) plan.at = camera.point(r.roll(0.12, 0.88) * width, r.roll(0.12, 0.8) * height, sites[plan.s].far)
   }
 
-  const shells = plans.map(p => makeShell(p.kind, p.at, p.time, p.calibre, evening, r))
+  const shells = plans.map(p => makeShell(p.kind, p.at, p.time, p.calibre, evening, r, p))
   shells.forEach((shell, i) => { shell.silent = wish.silent ?? r.chance(0.1); shell.site = plans[i].s })
 
   // Many people press the button when a shell already burns. Nobody can say when that one broke.

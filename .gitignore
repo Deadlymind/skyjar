@@ -1,1 +1,12 @@
-.cache/
+# Made by the publish workflow
+site/
+site.tar.gz
+site.sha256
+
+# Private or local
+.env*
+.claude/
+.DS_Store
+node_modules/
+
+.cache

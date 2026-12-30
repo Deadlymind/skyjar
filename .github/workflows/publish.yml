@@ -1,0 +1,67 @@
+# Checks the app on every push to main and publishes its files as the "live"
+# release of this repository. There is nothing to build. The server behind
+# SITE_URL fetches that release by itself, so this workflow holds no secret
+# and signs in nowhere.
+name: Publish
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: publish
+  cancel-in-progress: false
+
+env:
+  SITE_URL: https://skyjar.deadlymind.com
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7.0.1
+
+      - uses: actions/setup-node@v7.2.0
+        with:
+          node-version: 26.15.1
+
+      - name: Check every script
+        # Read as modules: "node --check file.js" lets broken module files pass.
+        run: |
+          find src test tools -name '*.js' -o -name '*.mjs' | while read -r file; do
+            node --input-type=module --check < "$file" || { echo "Broken: $file"; exit 1; }
+          done
+
+      - name: Run the tests
+        run: node test/all.mjs
+
+      - name: The list for offline use is right
+        run: node tools/offline.mjs --check
+
+      - name: Pack the app
+        run: |
+          mkdir site
+          for name in *; do
+            case "$name" in site|test|tools|README.md) ;; *) cp -r "$name" site ;; esac
+          done
+          tar -czf site.tar.gz -C site $(ls site)
+          sha256sum site.tar.gz | cut -d' ' -f1 > site.sha256
+
+      # The archive goes up before its checksum: the server reads the checksum
+      # first, so it never fetches an archive that is only half replaced.
+      - name: Publish as the live release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          notes="The app's files, replaced on every push to main and served at $SITE_URL. Built from $GITHUB_SHA."
+          if gh release view live >/dev/null 2>&1; then
+            gh release edit live --notes "$notes"
+          else
+            gh release create live --title "Live build" --notes "$notes"
+          fi
+          gh release upload live site.tar.gz --clobber
+          gh release upload live site.sha256 --clobber

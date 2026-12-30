@@ -6,6 +6,7 @@
 //
 // It is also a tool: line.pull({ i, delay, from, to, wave, ... }) comes near to one burst, and a person
 // pulls the end of its thread along the sound until light and bang belong together.
+// line.pick(i) hears which flower was chosen; while line.seek(time) is there, it hears the moment instead.
 
 import { flower } from './flower.js'
 
@@ -27,8 +28,8 @@ export class Line {
     this.view = [0, 10] // the seconds that can be seen, on their way to `goal`
     this.goal = null
     new ResizeObserver(() => this.#fit()).observe(box)
-    this.canvas.addEventListener('click', e => { if (this.tool) return; const i = this.nearest(e); if (i >= 0) this.pick?.(i) })
-    this.canvas.addEventListener('pointermove', e => { if (this.held) return this.#drag(e); if (e.pointerType === 'mouse') this.canvas.style.cursor = this.tool ? (Math.abs(this.#px(e) - this.x(this.#end())) < 40 ? 'grab' : 'pointer') : this.nearest(e) < 0 ? '' : 'pointer' })
+    this.canvas.addEventListener('click', e => { if (this.tool) return; if (this.seek) { const [a, b] = this.view; return this.seek(clamp(a + (this.#px(e) - this.pad) / (this.w - 2 * this.pad) * (b - a), 0, this.data.length)) } const i = this.nearest(e); if (i >= 0) this.pick?.(i) })
+    this.canvas.addEventListener('pointermove', e => { if (this.held) return this.#drag(e); if (e.pointerType === 'mouse') this.canvas.style.cursor = this.tool ? (Math.abs(this.#px(e) - this.x(this.#end())) < 40 ? 'grab' : 'pointer') : this.nearest(e) < 0 && !this.seek ? '' : 'pointer' })
     this.canvas.addEventListener('pointerdown', e => {
       if (!this.tool || this.tool.off) return
       const px = this.#px(e), end = this.x(this.#end())

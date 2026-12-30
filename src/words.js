@@ -83,8 +83,10 @@ export const words = {
 
   // Are these the bursts?
   checkHead: { one: 'SkyJar sees 1 burst', other: 'SkyJar sees {n} bursts' },
-  checkText: 'Is one wrong? Take it away. Is one missing? Show it.',
-  checkShaky: 'The phone was swinging, so look closely. Is one wrong? Take it away. Is one missing? Show it.',
+  checkMany: 'SkyJar picked {n} bursts',
+  checkMore: 'It saw more, these stand out.',
+  checkText: { one: 'Is it wrong? Take it away. Is one missing? Show it.', other: 'Is one wrong? Take it away. Is one missing? Show it.' },
+  checkShaky: 'The phone was swinging, so look closely.',
   checkWhich: '{name} at {t} seconds',
   checkWrong: 'Not a burst',
   checkRing: 'The ring does not fit',
@@ -98,9 +100,12 @@ export const words = {
 
   // A person shows a burst
   tapBurstHead: 'Tap the burst',
-  tapBurstText: 'Pull the slider to a moment where the burst is wide open. Then tap its middle in the picture.',
+  tapBurstText: 'Let the film run or pull the slider. When the burst is wide open, tap its middle in the picture.',
   tapBurstTime: 'Place in the film',
+  tapBurstKey: 'The picture of the film. Press Enter to put a ring in the middle, then move it with the arrow keys.',
   tapBurstWait: 'Looking when it opened',
+  filmPlay: 'Let the film run slowly',
+  filmStop: 'Stop the film',
   ringHead: 'Does the ring fit?',
   ringText: 'Pull its edge until the whole burst is inside. Then the width is right, and the colours too.',
   ringLabel: 'The ring around the burst. The arrow keys move it, plus and minus change its size.',

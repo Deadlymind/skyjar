@@ -4,6 +4,7 @@
 //   ring.set({ x, y, r })                     in parts of the film's width; ring.set(null) takes it away
 //   ring.hold({ change, place })              from now on fingers, mouse and keys can use it:
 //                                             change({ x, y, r }) while it is pulled, place({ x, y }) for a tap beside it
+//   ring.label, ring.name                     what a screen reader says to the ring, and to the picture under it
 
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v))
 
@@ -26,6 +27,9 @@ export class Ring {
     const { stage, el } = this, wide = () => stage.getBoundingClientRect(), at = e => { const b = wide(); return { x: (e.clientX - b.left) / b.width, y: (e.clientY - b.top) / b.width, px: b.width } }
     stage.classList.add('tap'); el.classList.add('held'); el.tabIndex = 0; el.setAttribute('role', 'group'); el.setAttribute('aria-label', this.label ?? '')
     let how = null
+    // Without a finger or a mouse: Enter puts the ring into the middle.
+    stage.tabIndex = 0; stage.setAttribute('role', 'button'); stage.setAttribute('aria-label', this.name ?? '')
+    stage.addEventListener('keydown', e => { if (e.target !== stage || (e.key !== 'Enter' && e.key !== ' ')) return; e.preventDefault(); const b = wide(); place({ x: 0.5, y: 0.5 * b.height / b.width }); el.focus({ preventScroll: true }) })
     stage.addEventListener('pointerdown', e => {
       if (e.button > 0) return
       const p = at(e), { now } = this

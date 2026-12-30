@@ -24,8 +24,10 @@ export function handle(m) {
       if (m.pictures) seen = { width: m.width, pictures: m.pictures.map(p => ({ ...p, data: new Uint8ClampedArray(p.data) })) }
       look = lookAt({ ...seen, time: m.time, x: m.x, y: m.y, r: m.r })
       return { look }
-    case 'add': { // if it is one that is known already, `same` says which
-      const same = answer.bursts.findIndex(b => Math.abs(b.time - look.time) < 0.14 && Math.hypot(b.x - look.x, b.y - look.y) < Math.max(0.6 * look.radius, 0.05 * seen.width))
+    case 'add': { // if it is one that is known already, `same` says so
+      const far = b => Math.abs(b.time - look.time) / 0.3 + Math.hypot(b.x - look.x, b.y - look.y) / Math.max(0.6 * look.radius, 0.6 * b.radius, 0.05 * seen.width)
+      let same = -1, least = 1.1
+      answer.bursts.forEach((b, i) => { const d = far(b); if (d < least) { least = d; same = i } })
       if (same >= 0) return { ...plain(answer), at: same, same: true }
       answer = answer.add(look)
       return { ...plain(answer), at: answer.bursts.findIndex(b => b.tapped && b.time === look.time) }

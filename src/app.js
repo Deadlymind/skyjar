@@ -176,7 +176,7 @@ function draw({ focus = true } = {}) {
 const lineBox = $('#line'), lineHome = lineBox.parentNode
 function lineAt(beside) { const show = beside && upright.matches && ['check', 'ear'].includes(now.name) && $('.show', panel); if (show) show.append(lineBox); else if (lineBox.parentNode !== lineHome) lineHome.insertBefore(lineBox, $('#tell')); line.back = show ? '#0a1026' : '#121a38' }
 upright.addEventListener('change', () => lineAt(true))
-function go(name, more = {}) { now.stopClip?.abort(); if (name !== 'done') now.wrongKind = false; Object.assign(now, more, { name }); if (name !== 'ear') { now.loop?.stop(); line.pull() } if (name !== 'check') round.stop(); draw(); if (panel.getBoundingClientRect().top < -40 || scrollY > innerHeight * 0.5) scrollTo({ top: 0, behavior: calm ? 'auto' : 'smooth' }) }
+function go(name, more = {}) { now.stopClip?.abort(); line.seek = null; if (name !== 'done') now.wrongKind = false; Object.assign(now, more, { name }); if (name !== 'ear') { now.loop?.stop(); line.pull() } if (name !== 'check') round.stop(); draw(); if (panel.getBoundingClientRect().top < -40 || scrollY > innerHeight * 0.5) scrollTo({ top: 0, behavior: calm ? 'auto' : 'smooth' }) }
 
 // The frame for film and pictures.
 const stage = (...kids) => h('div', { className: 'stage', style: `--ratio: ${(now.film?.wide ?? 16) / (now.film?.high ?? 9)}` }, ...kids)
@@ -300,7 +300,7 @@ async function readPart(from, to, mine) {
   const title = $('h2', panel), far = $('#how-far')
   title.textContent = say('reading')
   if (film.deaf) $('#deaf').textContent = say(film.deaf === 'silent' ? 'readingSilent' : 'readingStrange')
-  const live = new Map(), shifts = evening.shifts = [], start = performance.now()
+  const live = new Map(), shifts = evening.shifts = [], paces = [[performance.now(), 0]]
   let said = 0, at = -1
   // A burst that the person taps while the film runs: it is looked at closely when the film is over.
   now.mark = (x, y) => {
@@ -319,12 +319,13 @@ async function readPart(from, to, mine) {
       const t = performance.now()
       if (t - said < 300) return
       said = t
-      const pace = time / Math.max(0.5, (t - start) / 1000), left = Math.ceil((length - time) / Math.max(0.1, pace))
+      paces.push([t, time]); if (paces.length > 24) paces.shift() // the last seven seconds
+      const [t0, time0] = paces[0], pace = (time - time0) / Math.max(0.5, (t - t0) / 1000), left = Math.ceil((length - time) / Math.max(0.05, pace))
       const n = worthy(live).length
       far.textContent = [n ? say('readingFound', { n }) : '', time > 1.5 ? left > 2 ? say('toGo', { s: left > 20 ? Math.ceil(left / 5) * 5 : left }) : say('nearly') : ''].filter(Boolean).map((s, i) => i ? s : capital(s)).join(', ')
     },
     news: list => { if (mine === turn) for (const n of list) arrive(n, live, evening) },
-    fresh: () => { live.clear(); shifts.length = 0; if (mine === turn) { line.show({ bursts: [], head: 0 }); $('.stage', panel)?.replaceChildren(video) } },
+    fresh: () => { live.clear(); shifts.length = 0; paces.splice(0, paces.length, [performance.now(), 0]); if (mine === turn) { line.show({ bursts: [], head: 0 }); $('.stage', panel)?.replaceChildren(video) } },
     tap: () => new Promise(done => { go('tap', { tapped: () => { go('reading'); $('h2', panel).textContent = say('reading'); done() } }) }),
   })
   if (mine !== turn) return
@@ -369,7 +370,8 @@ async function finish(answer, mine) {
   if (film.halt && answer.until > 0) evening.length = Math.max(1, Math.min(evening.length, answer.until + 0.2))
   evening.why = answer.why
   take(evening, answer.bursts)
-  for (const b of small(evening.bursts)) evening.gone.add(keyOf(b))
+  const less = small(evening.bursts); evening.many = less.many
+  for (const b of less) evening.gone.add(keyOf(b))
   if (evening.taps.length) { const h2 = $('h2', panel); if (h2) h2.textContent = say('measuring') }
   let last = -1
   for (const tap of evening.taps.splice(0)) {
@@ -437,7 +439,7 @@ function drawCheck() {
   setTimeout(() => { if (now.name === 'check') watch(now.chosen) })
   const stay = f => () => { now.tour = false; f() }
   return cinema([frame, h('div', { className: 'under' }, h('p', { id: 'which' }), h('div', { className: 'links' }, link('checkWrong', stay(notOne)), link('checkRing', stay(() => showOne(chosen())))))], [
-    head(say('checkHead', { n })), h('p', { className: 'lead' }, say(evening.why?.why === 'shaky' ? 'checkShaky' : 'checkText')),
+    head(say(evening.many ? 'checkMany' : 'checkHead', { n })), h('p', { className: 'lead' }, [evening.why?.why === 'shaky' ? say('checkShaky') : evening.many ? say('checkMore') : '', say('checkText', { n })].filter(Boolean).join(' ')),
     h('div', { className: 'go' }, button('main', say(hears ? 'checkFar' : 'checkFill', { n }), fill, {}, hears ? icon('loud') : null), button('second', say('checkMissing'), stay(() => showOne()))),
     undoNote() ?? (n > 2 ? h('div', { className: 'links' }, link('checkNone', () => takeAway(evening.shown))) : null),
   ])
@@ -492,30 +494,45 @@ async function fill() {
 function showOne(b = null) { now.fixing = b; now.undo = null; go('burst') }
 function drawBurst() {
   const { evening, fixing } = now, from = evening.from ?? 0, k = evening.view.width, frame = stage(video), ring = new Ring(frame)
-  let look = fixing && { x: fixing.x, y: fixing.y, radius: fixing.radius }, busy = 0
+  let look = fixing && { time: fixing.time, x: fixing.x, y: fixing.y, radius: fixing.radius }, busy = 0, runs = false, pulled = false
   const at = () => Number(range.value), title = head(say(fixing ? 'ringHead' : 'tapBurstHead')), text = h('p', { className: 'lead' }, say(fixing ? 'ringText' : 'tapBurstText')), label = h('output', { className: 'made' })
   const keep = button('main', say('ringKeep'), done, { disabled: !fixing }), note = h('p', { className: 'over', hidden: true }, say('tapBurstWait'))
   const put = (soft = false) => { const [, sx, sy] = shiftAt(evening, at()); ring.set(look && { x: (look.x + sx) / k, y: (look.y + sy) / k, r: look.radius / k }, soft) }
-  const show = () => { video.pause(); video.currentTime = from + at(); label.textContent = say('seconds', { t: at().toFixed(1) }); line.show({ head: at() }); put() }
+  const mark = () => { label.textContent = say('seconds', { t: at().toFixed(1) }); line.show({ head: at() }); put() }
+  const show = () => { const want = at(); halt(); range.value = want; video.currentTime = from + want; mark() }
+  const sign = () => { $('use', play).setAttribute('href', runs ? '#i-pause' : '#i-play'); play.setAttribute('aria-label', say(runs ? 'filmStop' : 'filmPlay')) }
+  const halt = () => { video.pause(); if (runs) { runs = false; range.value = video.currentTime - from; sign() } }
+  function run() {
+    if (runs) { halt(); return mark() }
+    if (at() > evening.length - 0.2) { range.value = 0; video.currentTime = from }
+    if (!fixing) look = null
+    runs = true; video.playbackRate = 0.5; sign(); video.play().catch(halt)
+    const step = () => { if (!runs || !play.isConnected) { runs = false; return } range.value = Math.max(0, video.currentTime - from); mark(); if (video.ended || at() >= evening.length - 0.05) return halt(); requestAnimationFrame(step) }
+    step()
+  }
+  const play = h('button', { type: 'button', onclick: run }, icon('play'))
   const start = fixing ? Math.min(evening.length, fixing.time + 0.5) : Math.max(0, (evening.shown[now.chosen]?.time ?? 0) - 0.5)
   const range = h('input', { type: 'range', min: 0, max: evening.length, step: 0.05, value: start, 'aria-label': say('tapBurstTime'), oninput: show })
   const wait = is => { note.hidden = !is; keep.disabled = is || !look }
-  ring.label = say('ringLabel')
+  ring.label = say('ringLabel'); ring.name = say('tapBurstKey')
   ring.hold({
-    change: r => { const [, sx, sy] = shiftAt(evening, at()); Object.assign(look, { x: r.x * k - sx, y: r.y * k - sy, radius: r.r * k }) },
+    change: r => { pulled = true; const [, sx, sy] = shiftAt(evening, at()); Object.assign(look, { x: r.x * k - sx, y: r.y * k - sy, radius: r.r * k }) },
     // A tap: at once a small ring, and a moment later the one that fits.
     place: async p => {
+      halt()
       const mine = ++busy, time = at(), [, sx, sy] = shiftAt(evening, time)
-      look = { x: p.x * k - sx, y: p.y * k - sy, radius: 0.05 * k }; put(); wait(true)
+      look = { x: p.x * k - sx, y: p.y * k - sy, radius: 0.05 * k }; pulled = false; put(); wait(true)
       const found = await lookAt(time, p.x * k, p.y * k).catch(() => null)
       if (mine !== busy || now.name !== 'burst') return
       video.pause(); video.currentTime = from + at()
-      wait(false); if (found) look = found
-      put(true); title.textContent = say('ringHead'); text.textContent = say('ringText')
+      if (found) look = pulled ? { ...found, x: look.x, y: look.y, radius: look.radius } : found // who has pulled it already knows better
+      wait(false); put(true); title.textContent = say('ringHead'); text.textContent = say('ringText')
     },
   })
   async function done() {
-    const mine = ++turn, time = at(), [, sx, sy] = shiftAt(evening, time); ++busy
+    halt()
+    // The film may stand far away from the burst by now.
+    const late = at() - (look.time ?? at() - 0.5), time = late > 0.1 && late < 1.4 ? at() : Math.min(evening.length, look.time + 0.5), mine = ++turn, [, sx, sy] = shiftAt(evening, time); ++busy
     wait(true)
     // Once more with the ring of the person: its colours, and the first light in it.
     const found = await lookAt(time, look.x + sx, look.y + sy, look.radius).catch(() => null)
@@ -527,8 +544,9 @@ function drawBurst() {
     showEvening(evening, { keep: true }); startCheck(Math.max(0, evening.shown.findIndex(b => b.at === i)))
   }
   frame.append(note)
+  sign(); line.seek = t => { range.value = t; show() }
   setTimeout(show)
-  return cinema([frame, range], [title, text, label, h('div', { className: 'go' }, keep, evening.shown.length ? button('second', say('back'), () => startCheck(Math.max(0, Math.min(now.chosen, evening.shown.length - 1)))) : openButton('second', 'another'))])
+  return cinema([frame, h('div', { className: 'scrub' }, play, range)], [title, text, label, h('div', { className: 'go' }, keep, evening.shown.length ? button('second', say('back'), () => startCheck(Math.max(0, Math.min(now.chosen, evening.shown.length - 1)))) : openButton('second', 'another'))])
 }
 
 // ---- light and bang ----
@@ -579,12 +597,12 @@ function drawEar() {
     showEvening(evening, { quiet: true, keep: true }); finished(ear.i)
   }
   setTimeout(earFar)
+  $('#tell').textContent = say('earHint')
   return cinema(stage(h('canvas', { id: 'loop' }), h('p', { id: 'ear-wait', className: 'over' }, say('earWait'))), [
     head(say('earHead')), h('p', { className: 'lead' }, say(ear.second ? 'earSecond' : ear.sure ? 'earSure' : 'earText')),
     h('p', { className: 'far', id: 'ear-far', 'aria-live': 'polite' }),
     h('div', { className: 'go' }, button('main', say('earFits'), fit, { disabled: !ear.ready, id: 'fits' }), ear.tries.length > 1 ? button('second', say('earNext'), other, { disabled: !ear.ready }) : null),
     h('div', { className: 'links' }, link('earNone', none)),
-    h('p', { className: 'made' }, say('earHint')),
   ])
 }
 

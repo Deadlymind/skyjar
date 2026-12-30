@@ -2,17 +2,20 @@
 //
 //   const show = watchShow(width, height)          // small pictures, about 320 pixels long
 //   show.picture(data, time)                       // for each: grey, RGB or RGBA bytes, seconds
-//   const { bursts, pick } = show.end({ sound, rate, celsius })
-//   const after = pick(burst, delay)               // a person says which bang it was: the same again,
-//                                                  // with better distances for all of them
-//   const more = add(lookAt({ time, x, y, data, width }))    // a person has tapped a burst that is missing
+//   const answer = show.end({ sound, rate, celsius })   // { bursts, places, bangs, until, pick, add, drop }
+//   answer.pick(burst, delay)                      // a person says which bang it was: the same again, with
+//                                                  // better distances for all; the burst itself or its number
+//   answer.add(look)                               // a person shows a burst that is missing (tapped.js)
+//   answer.drop(burst)                             // a person says that this one is none
 //
 // `picture` may get the same array again and again with new content. It answers with how far the
 // hand has moved since the first picture; x and y of the bursts are places in the first picture.
 // `show.news()` tells what is new since it was asked the last time: [{ name, early, burst }].
 //
 // A burst: {
-//   time, x, y, sure        when and where it broke, and how sure it is a burst (0 to 1)
+//   time, x, y, sure        when and where it broke, and how sure it is a burst. Counted on the real
+//                           films it learned from: 47 of 51 are real from 0.9 on, 75 of 89 from
+//                           0.73 on, 23 of 40 below that (say "maybe")
 //   kind, kindSure          round, ring, willow, palm or crackling
 //   colours                 [{ hue, share }], strongest first; hue in degrees, null is white
 //   radius, radiusSure      half its width in pixels while it burned; below 0.5 say "about"
@@ -52,19 +55,27 @@ export function watchShow(width, height) {
     }),
     end({ sound = null, rate = 0, celsius = 5 } = {}) {
       const step = gap(), looks = measure(film.end()).map(look => describe(look, step))
-      return withSound(looks, sound?.length && rate ? listen(sound, rate) : null, speedOfSound(celsius))
+      return withSound(looks, sound?.length && rate ? listen(sound, rate) : null, speedOfSound(celsius), times.at(-1) ?? 0)
     },
   }
 }
 
-// The bangs come to the bursts, and a person can pick one.
-function withSound(looks, heard, speed) {
+// The bangs come to the bursts, and a person can pick one. `until`: the time of the last picture.
+function withSound(looks, heard, speed, until) {
   const first = heard ? findDistances(looks, heard, speed) : { bursts: looks, places: [] }
+  const bangs = (heard?.bangs ?? []).map(({ time, force, like }) => ({ time, force, like }))
+  // The same with other looks, and everything that was picked is picked again.
+  const again = (list, picked) => {
+    let next = withSound(list, heard, speed, until)
+    for (const [i, delay] of picked) if (list.includes(looks[i])) next = next.pick(list.indexOf(looks[i]), delay)
+    return next
+  }
   const answer = (result, picked) => ({
-    ...result,
+    ...result, bangs, until,
     pick(burst, delay) {
-      if (!heard) return this
-      const more = new Map([...picked, [result.bursts.indexOf(burst), delay]]), known = []
+      const at = typeof burst === 'number' ? burst : result.bursts.indexOf(burst)
+      if (!heard || !result.bursts[at]) return this
+      const more = new Map([...picked, [at, delay]]), known = []
       // Two picks that agree speak for one place, others for two.
       for (const d of more.values()) if (known.length < 2 && !known.some(k => near(k, d))) known.push(d)
       const next = findDistances(looks, heard, speed, known)
@@ -72,12 +83,8 @@ function withSound(looks, heard, speed) {
       for (const [i, own] of more) Object.assign(next.bursts[i], { delay: own, distance: own * speed, distanceSure: 1, from: 'person', place: known.findIndex(k => near(k, own)) })
       return answer(next, more)
     },
-    add(look) {
-      const all = [...looks, look].sort((a, b) => a.time - b.time)
-      let next = withSound(all, heard, speed)
-      for (const [i, delay] of picked) next = next.pick(next.bursts[all.indexOf(looks[i])], delay)
-      return next
-    },
+    add: look => again([...looks, look].sort((a, b) => a.time - b.time), picked),
+    drop: burst => again(looks.filter((_, i) => i !== (typeof burst === 'number' ? burst : result.bursts.indexOf(burst))), picked),
   })
   return answer(first, new Map())
 }

@@ -9,6 +9,8 @@
 //   not sure  nothing to hold on to (a black sky): the scene rests where it was
 //   lost      there were marks, and none of them can be found any more: the phone was swung to
 //             another place, or the film was cut. A new scene begins with this picture.
+//   adrift    there are marks, but they cannot be found right now
+//   fast      only new marks yet, and they move fast
 
 const MOST = 72 // marks
 const HALF = 2, N = 2 * HALF + 1 // the patch around a mark, in cells of the coarse picture
@@ -24,8 +26,9 @@ export function steadyHand(cw, ch, cell) {
   // busy: circles { x, y, r } in the picture (pixels) where something burns.
   return function follow(cells, time, busy = []) {
     const hot = busy.map(b => ({ x: b.x / cell, y: b.y / cell, r: b.r / cell }))
-    let sure = false, lost = false
+    let sure = false, lost = false, moves = 0
     if (before && time > last) {
+      const ax = tx, ay = ty
       sure = held ? vote(cells, time, hot) || swing(cells, hot) : prove(cells, time, hot)
       if (sure) gone = 0
       else {
@@ -33,11 +36,12 @@ export function steadyHand(cw, ch, cell) {
         gone ||= time
         if (time - gone > (held ? 0.25 : 0.4)) { lost = held; held = false; marks = []; looked = -Infinity; gone = 0; tx = ty = 0 }
       }
+      if (!held && sure) moves = Math.hypot(tx - ax, ty - ay) / (time - last)
     }
     if (time - looked > 0.3) { choose(cells, time, hot); looked = time }
     last = time
     ;(before ??= new Uint8Array(cw * ch)).set(cells)
-    return { x: x * cell, y: y * cell, sure: sure && held, lost }
+    return { x: x * cell, y: y * cell, sure: sure && held, lost, adrift: held && !sure, fast: moves > 0.15 * Math.max(cw, ch) }
   }
 
   // Every mark looks for itself near the expected place, and the largest group that agrees wins.

@@ -6,12 +6,14 @@
 //
 // node test/all.mjs 700001 20    runs 20 other evenings from seed 700001 and only shows the numbers.
 
-import { availableParallelism } from 'node:os'
+import os from 'node:os'
 import { isMainThread, parentPort, Worker } from 'node:worker_threads'
 import { makeEvening } from './evening.mjs'
 import { focalIn, pairUp, report, runEvening, score } from './score.mjs'
 import { watchShow } from '../src/finder.js'
 import { metres, speedOfSound } from '../src/metres.js'
+
+os.setPriority(os.constants.priority.PRIORITY_LOW) // somebody may be working on this computer
 
 if (!isMainThread) {
   parentPort.on('message', ({ i, seed, wish }) => parentPort.postMessage({ i, result: runEvening(seed, wish) }))
@@ -25,10 +27,10 @@ if (!isMainThread) {
   console.log(`\n${((performance.now() - started) / 1000).toFixed(0)} seconds`)
 }
 
-// Up to eight evenings at the same time, each on its own thread.
+// Two evenings at the same time, each on its own thread.
 function runAll(jobs) {
   return new Promise((done, fail) => {
-    const out = [], threads = Math.min(8, Math.max(1, availableParallelism() >> 1), jobs.length)
+    const out = [], threads = Math.min(2, jobs.length)
     let given = 0, back = 0
     for (let n = 0; n < threads; n++) {
       const worker = new Worker(new URL(import.meta.url))

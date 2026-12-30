@@ -38,6 +38,7 @@ jobs:
 
       - name: Run the tests
         run: |
+          node test/immediate.mjs
           node test/all.mjs
           node test/locale.mjs
           node test/shelf.mjs

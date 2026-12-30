@@ -1,5 +1,5 @@
 const prefix='skyjar-';
-const cacheName=prefix+'4382d13c50';
+const cacheName=prefix+'dd56214010';
 const files=["/app.webmanifest","/example.json","/example.mp4","/fonts/dm-serif-display.woff2","/fonts/outfit.woff2","/fonts/sora.woff2","/icon-180.png","/icon-192.png","/icon-512.png","/icon.svg","/pictures/ridge.svg","/pictures/sill-low-plain.webp","/pictures/sill-low.webp","/pictures/sill-phone-plain.webp","/pictures/sill-phone.webp","/pictures/sill-square-plain.webp","/pictures/sill-square.webp","/pictures/sill-wide-plain.webp","/pictures/sill-wide.webp","/pictures/skyjar-plain.webp","/pictures/skyjar.webp","/src/app.js","/src/arrive.js","/src/bang.js","/src/box.js","/src/burst.js","/src/clearest.js","/src/clip.js","/src/ear.js","/src/film.js","/src/finder.js","/src/flower.js","/src/frame.mjs","/src/heights.js","/src/kinds.js","/src/line.js","/src/link.js","/src/look.js","/src/metres.js","/src/page.mjs","/src/reader.js","/src/ring.js","/src/round.js","/src/shape.js","/src/share.js","/src/shelf.js","/src/sill.js","/src/sound.js","/src/speaker.js","/src/steady.js","/src/steps.js","/src/take.js","/src/tapped.js","/src/taught.js","/src/why.js","/src/words.js","/src/worker.js","/src/worth.js","/styles/locale.css","/styles/main.css","/styles/new.css","/vendor/three.core.js","/vendor/three.module.min.js"];
 // 'cacheName', 'prefix' and 'files' are defined in sw.js. Cache one
 // complete shell before activation, never use cookies to populate it.
@@ -83,6 +83,10 @@ async function navigate(request,url,cache) {
     const found=['/','/index.html'].includes(url.pathname);
     const key=(found?'/':'/404.html')+(modern?'?look=new':'');
     const response=await cache.match(key,{ignoreVary:true});
+    if(found && response && ['classic','new','new-kept'].includes(requested)){
+      // A restart can arrive before the page tells us which design opened.
+      await cache.put(preference,new Response(modern?'new':'classic')).catch(()=>{});
+    }
     return found?response:new Response(response.body,{status:404,headers:response.headers});
   }
 }

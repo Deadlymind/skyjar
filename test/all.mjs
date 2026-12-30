@@ -52,7 +52,7 @@ function show(evenings) {
   for (const { name, value, wanted, way, reached } of lines) console.log(`${reached ? 'ok     ' : 'NOT YET'} ${name.padEnd(34)} ${value.toFixed(1).padStart(5)} %   wanted ${way} ${wanted} %`)
   console.log(`
   found ${of(n.found, n.truth)}, invented ${n.invented}, within one picture ${of(n.picture, n.found)}
-  distance: evenings right ${n.right}, not sure ${n.unsure}, wrong ${n.wrong} of ${n.hearable} where a bang can be heard; single bursts ${n.bangsRight} right, ${n.bangsWrong} wrong, ${n.bangs} hearable
+  distance: ${n.hearable} evenings with a bang to hear: ${n.right} right, ${n.unsure} not sure; ${n.wrong} evenings (of all) with a wrong number; single bursts ${n.bangsRight} right, ${n.bangsWrong} wrong, ${n.bangs} hearable
   the right bang is among the three choices of a burst in ${of(n.choice, n.bangs)}, the first one in ${n.first}; when a person picks it for one burst, ${n.picked} of ${n.hearable} evenings are right
   distance of bursts without a bang of their own, taken from the others ("about"): ${of(n.placeRight, n.place)} right
   width: where the finder says it is sure ${of(n.sureWideRight, n.sureWide)} right; in metres with its own distance ${of(n.wide, n.wideAll)}, height ${of(n.high, n.wideAll)}

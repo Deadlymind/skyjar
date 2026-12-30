@@ -96,7 +96,9 @@ export function score(evenings) {
   return { n, rows }
 }
 
-// The numbers of the brief. `floor` is what this version reaches: below it something broke.
+// The numbers of the brief ("in 8 of 10" is read for width, colour and kind). `floor` is a little
+// below what this version reaches: under it something broke. A number that is not reached yet stays
+// in the list as it was asked for.
 export function report({ n }) {
   const part = (a, b) => b ? 100 * a / b : 0
   return [
@@ -104,7 +106,7 @@ export function report({ n }) {
     ['invented', part(n.invented, n.told), 3, 3, 'at most'],
     ['moment within a picture or 40 ms', part(n.moment, n.found), 95, 95, 'at least'],
     ['evenings with the right distance', part(n.right, n.hearable), 90, 60, 'at least'],
-    ['evenings with a wrong distance', part(n.wrong, n.hearable), 10, 14, 'at most'],
+    ['evenings with a wrong distance', part(n.wrong, n.hearable), 0, 14, 'at most'],
     ['width within 10 percent', part(n.radius, n.found), 80, 48, 'at least'],
     ['main colour within 20 degrees', part(n.colour, n.found), 80, 80, 'at least'],
     ['kind right', part(n.kind, n.found), 80, 76, 'at least'],

@@ -8,8 +8,9 @@ import { MEAN, SPREAD, WEIGHTS } from './taught.js'
 export const KINDS = ['round', 'ring', 'willow', 'palm', 'crackling']
 
 export function kindOf(look) {
+  if (!look.ball) return { kind: 'round', sure: 0.3 } // the film ended at once: too little to see
   const x = traits(look), z = [1]
-  x.forEach((v, i) => { const d = cut((v - MEAN[i]) / SPREAD[i], -3, 3); z.push(d, d * d - 1) })
+  x.forEach((v, i) => { const d = Number.isFinite(v) ? cut((v - MEAN[i]) / SPREAD[i], -3, 3) : 0; z.push(d, d * d - 1) })
   const points = WEIGHTS.map(w => z.reduce((sum, v, i) => sum + v * w[i], 0)), top = Math.max(...points)
   const all = points.reduce((sum, p) => sum + Math.exp(p - top), 0)
   return { kind: KINDS[points.indexOf(top)], sure: 1 / all }

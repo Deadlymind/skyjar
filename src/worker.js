@@ -1,7 +1,7 @@
 // The heavy work, beside the page: the finder for the pictures and the ear for the sound.
 // Where a browser has no module workers, reader.js calls `handle` in the page itself.
 
-import { tapped, watchShow } from './finder.js'
+import { lookAt, watchShow } from './finder.js'
 import { listen } from './sound.js'
 
 let show = null, first = null, answer = null
@@ -16,7 +16,12 @@ export function handle(m) {
     case 'start': show = watchShow(m.width, m.height); first = answer = null; return {}
     case 'picture': { const shift = show.picture(new Uint8ClampedArray(m.data), m.time); return { shift, news: show.news() } }
     case 'end': first = answer = show.end(m); show = null; return plain(answer)
-    case 'tapped': first = answer = tapped(m); return plain(answer)
+    case 'tapped': { // `shift`: how far the hand has moved since the first picture
+      const look = lookAt(m), same = b => Math.abs(b.time - look.time) < 0.1 && Math.hypot(b.x - look.x, b.y - look.y) < 0.12 * m.width
+      look.x -= m.shift[0]; look.y -= m.shift[1]
+      if (!answer.bursts.some(same)) first = answer = answer.add(look)
+      return { ...plain(answer), at: answer.bursts.findIndex(same) }
+    }
     case 'pick': answer = answer.pick(answer.bursts[m.burst], m.delay); return plain(answer)
     case 'again': answer = first; return plain(answer)
   }

@@ -5,6 +5,7 @@
 //   const { bursts, pick } = show.end({ sound, rate, celsius })
 //   const after = pick(burst, delay)               // a person says which bang it was: the same again,
 //                                                  // with better distances for all of them
+//   const more = add(lookAt({ time, x, y, data, width }))    // a person has tapped a burst that is missing
 //
 // `picture` may get the same array again and again with new content. It answers with how far the
 // hand has moved since the first picture; x and y of the bursts are places in the first picture.
@@ -51,14 +52,13 @@ export function watchShow(width, height) {
     }),
     end({ sound = null, rate = 0, celsius = 5 } = {}) {
       const step = gap(), looks = measure(film.end()).map(look => describe(look, step))
-      return withSound(looks, { sound, rate, celsius })
+      return withSound(looks, sound?.length && rate ? listen(sound, rate) : null, speedOfSound(celsius))
     },
   }
 }
 
 // The bangs come to the bursts, and a person can pick one.
-function withSound(looks, { sound, rate, celsius }) {
-  const heard = sound?.length && rate ? listen(sound, rate) : null, speed = speedOfSound(celsius)
+function withSound(looks, heard, speed) {
   const first = heard ? findDistances(looks, heard, speed) : { bursts: looks, places: [] }
   const answer = (result, picked) => ({
     ...result,
@@ -72,15 +72,39 @@ function withSound(looks, { sound, rate, celsius }) {
       for (const [i, own] of more) Object.assign(next.bursts[i], { delay: own, distance: own * speed, distanceSure: 1, from: 'person', place: known.findIndex(k => near(k, own)) })
       return answer(next, more)
     },
+    add(look) {
+      const all = [...looks, look].sort((a, b) => a.time - b.time)
+      let next = withSound(all, heard, speed)
+      for (const [i, delay] of picked) next = next.pick(next.bursts[all.indexOf(looks[i])], delay)
+      return next
+    },
   })
   return answer(first, new Map())
 }
 const near = (a, b) => Math.abs(a - b) < 0.03 + 0.08 * Math.min(a, b)
 
-// A person has tapped a burst that the finder did not see: its place and moment are known, the
-// colours come from this one picture (RGBA), nobody knows its size.
-export function tapped({ time, x, y, data, width, sound, rate, celsius = 5 }) {
-  const height = data.length / 4 / width, sums = new Map()
+// A person has tapped a burst that the finder did not see. `pictures`: the second before the tap and
+// a little after it, [{ time, data }] with RGBA bytes. When did it open? People tap when it is wide
+// open, so the way goes back to where the light around that place grew the most. The colours come
+// from a moment after that; nobody knows its size.
+export function lookAt({ time, x, y, pictures, width }) {
+  const height = pictures[0].data.length / 4 / width, reach = 16 * Math.max(width, height) / 320, sums = new Map()
+  const light = pictures.map(({ data }) => {
+    let sum = 0
+    for (let j = Math.max(0, Math.round(y - reach)); j < Math.min(height, y + reach); j++) for (let i = Math.max(0, Math.round(x - reach)); i < Math.min(width, x + reach); i++) if (Math.hypot(i - x, j - y) < reach) { const q = (j * width + i) * 4; sum += Math.max(data[q], data[q + 1], data[q + 2]) }
+    return sum
+  })
+  // How much the light grows within a tenth of a second. The strongest growth, or one shortly before
+  // it that is nearly as strong: many bursts begin with a flash.
+  const grows = pictures.map((p, i) => { let k = i; while (k < pictures.length - 1 && pictures[k + 1].time < p.time + 0.11) k++; return p.time > time ? 0 : light[k] - light[i] })
+  let start = grows.indexOf(Math.max(...grows)), most = grows[start]
+  const first = grows.findIndex((g, i) => g > 0.4 * most && pictures[i].time > pictures[start].time - 0.3)
+  if (most > 0 && first >= 0) { start = first; most = grows[first] }
+  const low = light[start]
+  while (start < pictures.length - 1 && light[start] < low + 0.2 * most) start++
+  if (!most) start = Math.max(0, pictures.findIndex(p => p.time > time - 0.35))
+  time = pictures[start].time
+  const { data } = pictures[Math.min(pictures.length - 1, Math.max(start, pictures.findIndex(p => p.time > time + 0.25)))]
   for (let j = Math.max(0, Math.round(y) - 34); j < Math.min(height, y + 34); j++) for (let i = Math.max(0, Math.round(x) - 34); i < Math.min(width, x + 34); i++) {
     const q = (j * width + i) * 4, r = data[q], g = data[q + 1], b = data[q + 2], most = Math.max(r, g, b), least = Math.min(r, g, b)
     if (most < 60 || Math.hypot(i - x, j - y) > 34) continue
@@ -90,8 +114,7 @@ export function tapped({ time, x, y, data, width, sound, rate, celsius = 5 }) {
   }
   const list = [...sums].sort((a, b) => b[1].n - a[1].n).slice(0, 2), all = list.reduce((s, [, v]) => s + v.n, 0)
   const colours = list.length ? list.map(([key, v]) => ({ hue: key < 0 ? null : v.hue / v.n, share: v.n / all })) : [{ hue: 38, share: 1 }]
-  const look = { time, x, y, sure: 1, kind: 'round', kindSure: 0, colours, radius: 30 * width / 320, radiusSure: 0, curve: [], burn: 1.5, delay: null, distance: null, distanceSure: 0, from: null, choices: [], tapped: true }
-  return withSound([look], { sound, rate, celsius })
+  return { time, x, y, sure: 1, kind: 'round', kindSure: 0, colours, radius: 30 * width / 320, radiusSure: 0, curve: [], burn: 1.5, delay: null, distance: null, distanceSure: 0, from: null, choices: [], tapped: true }
 }
 
 function describe(look, step) {

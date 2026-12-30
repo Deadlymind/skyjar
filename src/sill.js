@@ -12,7 +12,11 @@ export const kinds = {
   palm: { n: 30, slow: 1.9, fall: 0.24, life: 2.7, trail: 0.85, wide: 3.4, spread: 0.12 },
   crackling: { n: 260, slow: 2.6, fall: 0.10, life: 2.5, trail: 0.20, wide: 1.3, spread: 0.14 },
 };
-const UP = new THREE.Vector3(0, 1, 0), RISE = 0.75, R = 0.9, HEART = 1.18; // rocket time, reach inside the jar, height of the burst
+// A burst opens fast and then hangs in the air: after 0.6 seconds its time runs slower.
+const slowly = (t) => (t < 0.6 ? t : 0.6 + (t - 0.6) * 0.68), after = (t) => (t < 0.6 ? t : 0.6 + (t - 0.6) / 0.68);
+export const lasts = (kind) => after((kinds[kind] ?? kinds.round).life); // seconds from the light to the last spark
+export const RISE = 0.75;
+const UP = new THREE.Vector3(0, 1, 0), R = 0.9, HEART = 1.18; // rocket time, reach inside the jar, height of the burst
 
 const noise = /* glsl */ `
 float hash(vec2 p) { p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x * p.y); }
@@ -170,7 +174,11 @@ export class Sill {
     x.fillStyle = "#f4efe3"; x.beginPath(); x.moveTo(96, 24); x.lineTo(730, 24); x.quadraticCurveTo(756, 24, 756, 50); x.lineTo(756, 450); x.quadraticCurveTo(756, 476, 730, 476); x.lineTo(96, 476); x.lineTo(24, 390); x.lineTo(24, 110); x.closePath(); x.fill();
     x.save(); x.clip(); for (let i = 0; i < 900; i++) { x.fillStyle = `rgba(120,96,60,${0.02 + 0.05 * r()})`; x.fillRect(r() * 780, r() * 500, 2 + r() * 26, 1); } const edge = x.createLinearGradient(0, 0, 0, 500); edge.addColorStop(0, "rgba(255,255,255,0.35)"); edge.addColorStop(0.2, "rgba(255,255,255,0)"); edge.addColorStop(1, "rgba(110,84,50,0.16)"); x.fillStyle = edge; x.fillRect(0, 0, 780, 500); x.restore();
     x.globalCompositeOperation = "destination-out"; x.beginPath(); x.arc(92, 250, 20, 0, 7); x.fill(); x.globalCompositeOperation = "source-over"; x.strokeStyle = "#b98d4c"; x.lineWidth = 9; x.beginPath(); x.arc(92, 250, 25, 0, 7); x.stroke();
-    x.fillStyle = "#1a2145"; x.textAlign = "left"; let s = 172; do { x.font = `600 ${s}px Outfit, sans-serif`; s -= 6; } while (x.measureText(big).width > 570 && s > 60); const low = third ? 218 : small ? 268 : 310; x.fillText(big, 150, low); const line = (text, y, z) => { do { x.font = `400 ${z}px Outfit, sans-serif`; z -= 3; } while (x.measureText(text).width > 580 && z > 40); x.fillText(text, 154, y); }; if (small) line(small, third ? 322 : 392, third ? 84 : 92); if (third) { x.fillStyle = "#4a5274"; line(third, 418, 64); }
+    x.fillStyle = "#1a2145"; x.textAlign = "left"; const fit = (text, s, least) => { for (;; s -= 6) { x.font = `600 ${s}px Outfit, sans-serif`; if (x.measureText(text).width <= 570 || s <= least) return s; } };
+    let s = fit(big, 172, 60), rows = [big];
+    // A long name stands in two lines, broken where both become about the same.
+    if (s < 104 && /\S \S/.test(big)) { const parts = big.split(" "), two = parts.slice(1).map((_, i) => [parts.slice(0, i + 1).join(" "), parts.slice(i + 1).join(" ")]).sort((a, b) => Math.max(...a.map((r) => x.measureText(r).width)) - Math.max(...b.map((r) => x.measureText(r).width)))[0]; rows = two; s = Math.min(...two.map((r) => fit(r, 124, 44))); third = null; }
+    x.font = `600 ${s}px Outfit, sans-serif`; const low = rows.length > 1 ? 268 : third ? 218 : small ? 268 : 310; rows.forEach((r, i) => x.fillText(r, 150, low - (rows.length - 1 - i) * s * 1.04, 590)); const line = (text, y, z) => { do { x.font = `400 ${z}px Outfit, sans-serif`; z -= 3; } while (x.measureText(text).width > 580 && z > 40); x.fillText(text, 154, y, 590); }; if (small) line(small, third ? 322 : 392, third ? 84 : 92); if (third) { x.fillStyle = "#4a5274"; line(third, 418, 64); }
     const map = new THREE.CanvasTexture(c); map.colorSpace = THREE.NoColorSpace; map.anisotropy = 4; jar.paper.material.uniforms.map.value?.dispose(); jar.paper.material.uniforms.map.value = map; this.draw();
   }
   #sparks(slot) {
@@ -218,11 +226,22 @@ export class Sill {
   // An empty jar that waits, with its lid beside it.
   empty(slot) { const f = this.fire[slot]; if (!f) return; f.start = null; f.blank = true; this.tag(slot); this.lid(slot, true, this.still); }
   // The same firework never bursts twice in the same way: a new throw of the dice for the sparks.
-  again(slot, after = 0) { const b = this.list?.[slot]; if (!b || this.fire[slot]?.blank) return; if (!this.still) this.fill(slot, { ...b, seed: Math.floor(Math.random() * 1e6) + 1 }); this.light(slot, after); }
+  again(slot, wait = 0) { const b = this.list?.[slot]; if (!b || this.fire[slot]?.blank) return; if (!this.still) this.fill(slot, { ...b, seed: Math.floor(Math.random() * 1e6) + 1 }); this.light(slot, wait); }
   // A push for the paper tag: the bang has arrived.
   jolt(slot, much = 1) { const j = this.jars[slot]; if (!j || this.still) return; j.sway += 2.2 * much; this.go(); }
-  light(slot, after = 0) { const f = this.fire[slot]; if (!f || f.blank) return; if (this.still) { f.start = this.clock - RISE - f.k.life * 0.42; return this.draw(); } f.start = this.clock + after; this.go(); }
-  // Where things stand. Wide pages have the words at the left, upright ones above the front jar:
+  // light(0) sends the rocket up now, light(0, 1) in a second; light(0, -1.1) shows a burst that is open already.
+  light(slot, wait = 0) { const f = this.fire[slot]; if (!f || f.blank) return; if (this.still) { f.start = this.clock - RISE - after(f.k.life * 0.42); return this.draw(); } f.start = this.clock + wait; this.go(); }
+  // As long as `this.turns` is on, the jars burst by turns: one of them always glows, and the front one is
+  // never dark for longer than a second.
+  #turns() {
+    const f = this.fire?.[0], j = this.jars[0]; if (!this.turns || this.still || this.bare || !f || f.blank || j.flip || j.held) return;
+    const end = (i) => { const f = this.fire[i]; return f.start === null ? -1 : f.start + RISE + after(f.k.life); }, last = end(0);
+    const beside = (i, when) => { const j = this.jars[i]; if (!j || this.clock < when || j.done === last || this.fire[i].blank || j.flip || j.held || this.clock < end(i) - 0.9) return; j.done = last; this.again(i); };
+    beside(1, last - RISE - 0.5); // the second jar bridges the dark moment
+    if (this.round % 2) beside(2, last - 2.6);
+    if (this.clock > last - 0.2) { this.round = (this.round ?? 0) + 1; this.again(0); this.lit?.(0); }
+  }
+  // Where things stand. `this.bare`: no jars for a while, a film stands there. Wide pages have the words at the left, upright ones above the front jar:
   // `this.free` says how many pixels at the top belong to words. The front jar is as large as fits.
   resize() {
     const own = this.fixed, b = own ? { width: own.w, height: own.h } : this.canvas.getBoundingClientRect(), dpr = own ? 1 : Math.min(2, devicePixelRatio || 1) * (this.ease ?? 1), w = Math.max(1, Math.round(b.width)), h = Math.max(1, Math.round(b.height)), k = w / h, wide = !own && (this.side ?? k > 1.2); this.wide = wide; // `side`: the words stand beside the jar, not above it
@@ -239,14 +258,14 @@ export class Sill {
     this.shared.world.value.copy(c.matrixWorldInverse); this.shared.eye.value.copy(c.position);
     // Very wide and low windows show all three jars, others the first two and a part of the third.
     const half = (high / 2) * k, x0 = half - 4.3 > 0.15 * half ? half - 4.3 : half * 0.33, spots = wide ? [[x0, 0.35, 1.06], [Math.min(half * 0.88, x0 + 1.95), -0.9, 0.74], [x0 + 3.5, -1.5, 0.66]] : [[0, 0.2, 1.05], [Math.max(half * 0.98, 1.5), -1.6, 0.74], [-Math.max(half * 1.02, 1.55), -1.9, 0.64]];
-    this.jars.forEach(({ group, lid }, i) => { const [x, z, s] = spots[i]; group.position.set(x, 0, z); group.scale.setScalar(s); lid.position.y = 2.185; this.shared.spots.value[i].set(x, z, s); this.#pose(this.jars[i], i); });
+    this.jars.forEach(({ group, lid }, i) => { const [x, z, s] = spots[i]; group.position.set(x, 0, z); group.scale.setScalar(s); lid.position.y = 2.185; this.shared.spots.value[i].set(this.bare ? 99 : x, z, s); group.visible = !this.bare; if (this.bare) this.fire[i].start = null; this.#pose(this.jars[i], i); });
     const foot = (v.set(0, 0, -3.2).project(c).y + 1) / 2 - 0.004; this.wall.uniforms.foot.value = foot; this.wall.uniforms.hush.value = wide ? 0.72 : 0; const part = k / (4 * (1 - foot)), pane = own?.pane; this.wall.uniforms.look.value.set(part, 1, pane === undefined ? (wide ? 0.42 : 0.3) : part * (0.5 + pane % Math.max(1, Math.floor(1 / part))), 0); this.wall.uniforms.bar.value.set(pane !== undefined ? 0 : wide ? 0.478 : 0.17, 0.0155, wide ? 0.915 : 0.93, 0.0125); // `pane`: one of many windows side by side
     this.jars.forEach(({ group }, i) => { const q = new THREE.Vector3(group.position.x, HEART * group.scale.x, group.position.z).project(c); this.wall.uniforms.haze.value[i].set((q.x + 1) / 2, (q.y + 1) / 2, 0); });
     this.fire?.forEach((f) => (f.uniforms.unit.value = (h * dpr) / 900 * (wide ? 1 : 0.9) * 4.45 / high)); this.draw();
   }
   // Light of a jar at a moment: how strong, which colour, and eight of its sparks as lamps.
   #glow(slot) {
-    const f = this.fire[slot], { group } = this.jars[slot], t = f.start === null ? -9 : this.clock - f.start - RISE, u = f.uniforms, k = f.k; u.t.value = t; f.flash.t.value = t;
+    const f = this.fire[slot], { group } = this.jars[slot], t = f.start === null ? -9 : slowly(this.clock - f.start - RISE), u = f.uniforms, k = f.k; u.t.value = t; f.flash.t.value = t;
     f.flash.rocket.value = t < 0 && t > -RISE ? 1 + t / RISE : -1;
     const age = t / k.life, power = t < 0 ? 0 : Math.min(1, t / 0.05) * Math.max(0, 1 - Math.pow(Math.min(1, age / 1.02), 2.2)) * (0.72 + 0.6 * Math.exp(-t * 7)), mixed = Math.min(1, Math.max(0, (age - 0.38) / 0.34)), white = Math.exp(-Math.max(0, t) * 11);
     const ink = this.shared.inks.value[slot], [a, b] = f.colors; ink.set(a.r + (b.r - a.r) * mixed, a.g + (b.g - a.g) * mixed, a.b + (b.b - a.b) * mixed).lerp(new THREE.Vector3(1, 0.93, 0.8), white * 0.8); f.flash.power.value = power; f.flash.tone.value.copy(ink); this.wall.uniforms.haze.value[slot].z = power;
@@ -262,7 +281,7 @@ export class Sill {
   #move(dt) {
     let still = true; this.jars.forEach((j, i) => { const f = this.fire[i], before = j.push;
       // While a hand holds a burning jar, time nearly stands still at the finest moment, so that one can look around the burst.
-      if (j.held && f?.start !== null) { const t = this.clock - f.start - RISE, best = f.k.life * 0.42; if (t > best) f.start += dt * 0.965; }
+      if (j.held && f?.start !== null) { const t = slowly(this.clock - f.start - RISE), best = f.k.life * 0.42; if (t > best) f.start += dt * 0.965; }
       if (j.flip) { const m = j.flip; m.t += dt / 0.95; const e = m.t >= 1 ? 1 : m.t * m.t * (3 - 2 * m.t); j.turn = m.from + e * Math.PI * 2; j.paper.rotation.x = -e * Math.PI * 2; if (!m.done && m.t > 0.5) { m.done = true; this.fill(i, m.burst); this.tag(i, ...m.tag); } if (m.t >= 1) { j.flip = null; j.paper.rotation.x = 0; j.turn = m.from; m.then?.(); } }
       else if (!j.held) { j.turn += j.push * dt; j.push *= Math.exp(-2.1 * dt); if (Math.abs(j.push) < 0.03) j.push = 0; }
       const way = j.to - j.open; j.open = Math.abs(way) < 0.002 ? j.to : j.open + way * (1 - Math.exp(-dt * (j.to ? 5 : 4.2)));
@@ -276,11 +295,11 @@ export class Sill {
   // The lid: lid(0, true) takes it off at once, lid(0, false) screws it on again (about a second).
   lid(slot, open, now = false) { const j = this.jars[slot]; if (!j) return; j.to = open ? 1 : 0; if (now) { j.open = j.to; this.#pose(j, slot); this.draw(); } this.go(); }
   // A hand on a jar: grab, turn by an angle (radians), let go with a speed (radians per second).
-  grab(slot) { const j = this.jars[slot], f = this.fire[slot]; if (!j || j.flip) return; j.held = true; j.push = 0; const t = f.start === null ? 99 : this.clock - f.start - RISE; if (this.still) { if (f.start === null) this.light(slot); } else if (t < 0 || t > f.k.life * 0.72) { f.start = this.clock - RISE; this.lit?.(slot); } this.go(); }
+  grab(slot) { const j = this.jars[slot], f = this.fire[slot]; if (!j || j.flip) return; j.held = true; j.push = 0; const t = f.start === null ? 99 : slowly(this.clock - f.start - RISE); if (this.still) { if (f.start === null) this.light(slot); } else if (t < 0 || t > f.k.life * 0.72) { f.start = this.clock - RISE; this.lit?.(slot); } this.go(); }
   turn(slot, by) { const j = this.jars[slot]; if (!j || j.flip) return; j.turn += by; this.#pose(j, slot); this.go(); }
   free(slot, speed = 0) { const j = this.jars[slot]; if (!j) return; j.held = false; j.push = Math.max(-9, Math.min(9, speed)); this.go(); }
   // Another firework in the same jar: the jar turns once, its tag flips over, and the new one is lit.
-  swap(slot, burst, tag = []) { const j = this.jars[slot]; if (!j) return; if (this.still) { this.fill(slot, burst); this.tag(slot, ...tag); this.list[slot] = burst; this.fire[slot].start = this.clock - RISE - this.fire[slot].k.life * 0.42; return this.draw(); } this.fire[slot].start = null; this.list[slot] = burst; j.held = false; j.push = 0; j.flip = { t: 0, from: j.turn, burst, tag, then: () => { this.light(slot); this.lit?.(slot); } }; this.go(); }
+  swap(slot, burst, tag = []) { const j = this.jars[slot]; if (!j) return; if (this.still) { this.fill(slot, burst); this.tag(slot, ...tag); this.list[slot] = burst; this.fire[slot].start = this.clock - RISE - after(this.fire[slot].k.life * 0.42); return this.draw(); } this.fire[slot].start = null; this.list[slot] = burst; j.held = false; j.push = 0; j.flip = { t: 0, from: j.turn, burst, tag, then: () => { this.light(slot); this.lit?.(slot); } }; this.go(); }
   // Which jar is under a point of the canvas (in its own pixels): 0, 1, 2 or -1.
   under(x, y) { const b = this.canvas.getBoundingClientRect(), c = this.camera, q = new THREE.Vector3(); for (let i = 0; i < this.jars.length; i++) { const g = this.jars[i].group, s = g.scale.x, at = (dx, dy) => { q.set(g.position.x + dx * s, dy * s, g.position.z).project(c); return [(q.x + 1) / 2 * b.width, (1 - q.y) / 2 * b.height]; }, [l, low] = at(-1.02, 0), [r, top] = at(1.02, 2.4); if (x > l && x < r && y > top && y < low + 12) return i; } return -1; }
   // Mouse, finger and keyboard: a drag to the side turns a jar, a tap lights it, the page still scrolls up and down.
@@ -298,15 +317,15 @@ export class Sill {
   // A picture of one firework in its jar, as a canvas: for a shelf of small jars and for cards to share.
   // photo({ kind, colors, seed }, { w: 1080, h: 1350, high: 5.2, tag: ["640 m", "away"] }); high: how much of the world fits (3.75 = jar only, 5 = with sky for words). lift: moves everything up by that part of the height, below it comes more of the board's front, room for words too.
   static photo(burst, { w = 480, h = 600, high = 3.75, lift = high < 4.2 ? -0.13 : 0, moment = 0.42, turn = 0, tag = [], beside = [], pane } = {}) {
-    const s = (Sill.studio ??= new Sill(document.createElement("canvas"), { still: true, fixed: { w, h } })); s.fixed = { w, h, high, lift, pane }; s.clock = 0; s.show([burst, ...beside]); s.jars.forEach((j, i) => { j.group.visible = i <= beside.length; j.turn = i ? 0 : turn; s.#pose(j, i); if (i > beside.length) { s.shared.spots.value[i].set(99, 0, 1); s.fire[i].start = null; } else s.fire[i].start = -RISE - s.fire[i].k.life * moment * (i ? 0.8 : 1); }); s.tag(0, ...tag); s.draw();
+    const s = (Sill.studio ??= new Sill(document.createElement("canvas"), { still: true, fixed: { w, h } })); s.fixed = { w, h, high, lift, pane }; s.clock = 0; s.show([burst, ...beside]); s.jars.forEach((j, i) => { j.group.visible = i <= beside.length; j.turn = i ? 0 : turn; s.#pose(j, i); if (i > beside.length) { s.shared.spots.value[i].set(99, 0, 1); s.fire[i].start = null; } else s.fire[i].start = -RISE - after(s.fire[i].k.life * moment * (i ? 0.8 : 1)); }); s.tag(0, ...tag); s.draw();
     const c = Object.assign(document.createElement("canvas"), { width: w, height: h }); c.getContext("2d").drawImage(s.canvas, 0, 0, w, h); return c;
   }
   static done() { const s = Sill.studio; if (!s) return; Sill.studio = null; s.renderer.dispose(); s.renderer.forceContextLoss(); }
   at(moment) { this.clock = moment; this.draw(); }
   go() { if (!this.wake && this.seen && !document.hidden) { this.last = performance.now(); this.wake = requestAnimationFrame(this.tick); } }
   tick(now) {
-    const gap = now - this.last; this.wake = 0; const dt = Math.min(0.05, gap / 1000); if (!this.still) this.clock += dt; this.last = now; const moving = this.#move(dt); this.draw(); this.busy = moving || (this.busy && !this.still);
+    const gap = now - this.last; this.wake = 0; const dt = Math.min(0.05, gap / 1000); if (!this.still) this.clock += dt; this.last = now; this.#turns(); const moving = this.#move(dt); this.draw(); this.busy = moving || (this.busy && !this.still);
     // A slow device gets a coarser picture instead of a jerky one.
     if (gap < 200) { this.slow = (this.slow ?? 16) * 0.95 + gap * 0.05; this.count = (this.count ?? 0) + 1; if (this.count > 45 && this.slow > 26 && (this.ease ?? 1) > 0.55) { this.ease = (this.ease ?? 1) * 0.8; this.count = 0; this.slow = 16; this.resize(); } }
-    this.each?.(this.clock); if (this.seen && !document.hidden && (this.busy || this.each)) this.wake = requestAnimationFrame(this.tick); }
+    this.each?.(this.clock); if (this.seen && !document.hidden && (this.busy || this.each || (this.turns && !this.still && !this.bare))) this.wake = requestAnimationFrame(this.tick); }
 }

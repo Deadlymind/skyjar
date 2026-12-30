@@ -34,7 +34,10 @@ export const shelf = {
   put(jars, film = '') {
     read()
     const old = new Map(list.map(j => [j.id, j]))
-    const news = jars.map(clean).filter(Boolean).map(j => ({ ...j, own: j.own || (old.get(j.id)?.own ?? '') })), ids = new Set(news.map(j => j.id))
+    // Read again, a burst can lie a picture earlier or later: its name finds it anyhow.
+    const moment = id => Number(id.slice(film.length + 1)), named = film ? list.filter(j => j.own && j.id.startsWith(film + '/')) : []
+    const nameOf = j => old.get(j.id)?.own || named.find(o => Math.abs(moment(o.id) - moment(j.id)) < 12)?.own || ''
+    const news = jars.map(clean).filter(Boolean).map(j => ({ ...j, own: j.own || nameOf(j) })), ids = new Set(news.map(j => j.id))
     list = [...news, ...list.filter(j => !ids.has(j.id) && !(film && j.id.startsWith(film + '/')))].slice(0, MOST)
     return write()
   },

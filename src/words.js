@@ -55,9 +55,7 @@ export const words = {
   kindLabel: 'What it was',
   exact: 'How high was it?',
   exactAgain: 'Ground, zoom and cold',
-  count: 'Jar {i} of {n}',
-  next: 'Next jar',
-  previous: 'Jar before',
+  missing: 'One is missing?',
   keptAll: { one: 'It stands on your shelf now.', other: 'All {n} stand on your shelf now.' },
   notKept: 'This browser does not keep them. They are gone when you close the page.',
   back: 'Back',
@@ -84,8 +82,8 @@ export const words = {
 
   // Light and bang
   earHead: 'Which bang fits?',
-  earText: 'The distance is not sure yet. Here the bang comes together with the light. Tap 1 and listen: when it is right, every light has its bang.',
-  earOne: 'The distance is not sure yet. Here the bang comes together with the light. Tap 1 and listen whether they belong together.',
+  earText: 'SkyJar is not sure how far away this was. Tap 1, 2 and 3: each time another bang falls on the ringed light.',
+  earOne: 'SkyJar is not sure how far away this was. Tap 1: then the bang falls on the ringed light. Do they belong together?',
   earChoice: 'Bang {n}: it would be {far} away',
   earFar: 'With this bang it was {far} away.',
   earEarlier: 'Earlier',
@@ -94,9 +92,8 @@ export const words = {
   earFits: 'This one fits',
   earNone: 'None of them',
   earNoneOne: 'It does not fit',
-  earSkip: 'I cannot listen now',
-  earHint: 'Headphones without a cable are often late. The loudspeaker is safer.',
-  earSecond: 'Then we try another burst. Which bang fits here?',
+  earHint: 'Nothing to hear? Turn the volume up. Headphones without a cable are often late, the loudspeaker is safer.',
+  earSecond: 'Then another burst, now this one has the ring. Tap 1, 2 and 3 again.',
   earWait: 'Cutting the part out of the film',
 
   // Ground and zoom
@@ -116,8 +113,9 @@ export const words = {
   tapBurstHead: 'Tap the burst',
   tapBurstText: 'Pull the slider to a moment where a burst is open. Then tap its middle in the picture.',
   tapBurstTime: 'Place in the film',
+  tapBurstWait: 'Looking when it opened',
   trouble: {
-    hevc: ['This browser cannot open the film', 'It is in HEVC, the format of newer phones. Open skyjar.deadlymind.com on the phone that filmed it: there it works. For your next film on an iPhone: Settings, Camera, Formats, Most Compatible.'],
+    hevc: ['This browser cannot open the film', 'It is in HEVC, the format of newer phones. Open skyjar.deadlymind.com on the phone that filmed it: phones can play their own films. For your next film on an iPhone: Settings, Camera, Formats, Most Compatible.'],
     closed: ['This browser cannot open the film', 'It may be damaged or in a rare format. MP4 and MOV films straight from a phone work best.'],
     photo: ['That is a photo', 'SkyJar needs a film: only there the bang comes later than the light.'],
     other: ['That is not a film', 'Please choose a film from your phone or your camera, an MP4 or a MOV.'],

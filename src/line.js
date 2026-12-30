@@ -144,7 +144,7 @@ export class Line {
     }
 
     // Flowers.
-    const size = Math.max(17, Math.min(33, w / 42))
+    const size = Math.min(Math.max(17, Math.min(33, w / 42)), Math.max(11, 0.72 * wide / Math.max(1, bursts.length))) // smaller when there are many
     for (const i of order) {
       const b = bursts[i], t = Math.min(1, Math.max(0, (now - (this.born.get(b.key ?? i) ?? 0)) / 520)), on = i === this.chosen
       if (t < 1) moving = true

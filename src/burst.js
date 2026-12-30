@@ -1,7 +1,7 @@
 // Says whether a watched light was a burst, and measures it.
 
 export const RAYS = 24 // directions around a burst
-export const HUES = 36 // steps of the colour circle
+export const DYE = 4 // the colours are kept for every 4 pixels of a direction
 
 const TAUS = [0.12, 0.2, 0.33, 0.55, 0.9, 1.5]
 // How far the stars are after t seconds, as a part of the way after one second: the drag of the

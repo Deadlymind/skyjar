@@ -8,11 +8,9 @@
 //
 // Lengths in the code are for a picture whose longer side is 320 pixels; `unit` scales them.
 
-import { RAYS, HUES, glance, firstLook, judge, run } from './burst.js'
+import { RAYS, DYE, glance, firstLook, judge, run } from './burst.js'
 import { steadyHand } from './steady.js'
 
-
-const SOFT = +(globalThis.process?.env.SOFT ?? 1)
 export function watchFilm(width, height, log = null) {
   const count = width * height
   const unit = Math.max(width, height) / 320
@@ -89,7 +87,7 @@ export function watchFilm(width, height, log = null) {
     }
     const list = []
     for (let i = cw; i < n - cw - 1; i++) {
-      const a = (rough[i - cw + 1] + rough[i + 1] + rough[i + cw + 1]) / 9, b = Math.max(now.highSoft[i] - softMostHigh[i], now.lowSoft[i] - softMostLow[i]) * SOFT
+      const a = (rough[i - cw + 1] + rough[i + 1] + rough[i + cw + 1]) / 9, b = Math.max(now.highSoft[i] - softMostHigh[i], now.lowSoft[i] - softMostLow[i])
       rise[i] = a > b ? a : b
     }
     for (let y = 1; y < ch - 1; y++) for (let x = 1, i = y * cw + 1; x < cw - 1; x++, i++) {
@@ -209,7 +207,7 @@ export function watchFilm(width, height, log = null) {
     const age = now.time - watch.time
     // Until the first look nobody knows how fast it grows; then the view follows its size.
     const far = Math.min(reach, Math.ceil(watch.size ? 1.5 * watch.size * run(age + 0.05, watch.tau) + 9 * unit : (12 + 190 * (age + 0.05)) * unit))
-    const fine = new Uint8Array(2 * RAYS * far), hues = new Float32Array(HUES + 2)
+    const fine = new Uint8Array(2 * RAYS * far), wide = Math.ceil(far / DYE), dye = new Float32Array(RAYS * wide * 3)
     const { rgb } = now, { before } = watch
     const cx = Math.floor(watch.x + now.x), cy = Math.floor(watch.y + now.y), side = 2 * reach + 1
     // The picture from before the burst, moved like this one.
@@ -231,14 +229,22 @@ export function watchFilm(width, height, log = null) {
         if (v > fine[at]) fine[at] = v
         sum += v
         low += v * (y - cy)
-        if (v > 14) addHue(hues, rgb[i], rgb[i + 1], rgb[i + 2], before[q], before[q + 1], before[q + 2])
+        if (v > 14) {
+          // The colour of the light that came on top of what was there, nearly in the picture's
+          // own scale. A pixel that is full in its strongest colour has lost its hue in part.
+          const R = LIGHT[rgb[i]] - LIGHT[before[q]], G = LIGHT[rgb[i + 1]] - LIGHT[before[q + 1]], B = LIGHT[rgb[i + 2]] - LIGHT[before[q + 2]]
+          const w = rgb[i] > 248 || rgb[i + 1] > 248 || rgb[i + 2] > 248 ? 0.05 : 1, c = ((table.side[k] >> 1) * wide + (r / DYE | 0)) * 3
+          if (R > 0) dye[c] += w * Math.sqrt(R)
+          if (G > 0) dye[c + 1] += w * Math.sqrt(G)
+          if (B > 0) dye[c + 2] += w * Math.sqrt(B)
+        }
       }
     }
     const ray = new Uint8Array(RAYS * far)
     for (let s = 0, i = 0; s < RAYS; s++) for (let r = 0, q = 2 * s * far; r < far; r++, q++, i++) ray[i] = fine[q] > fine[q + far] ? fine[q] : fine[q + far]
     let sparks = 0
     if (age > 0.3) for (const n of news) if (Math.hypot(n.x - watch.x, n.y - watch.y) < far) sparks++
-    watch.rays.push({ time: now.time, ray, fine, sum, low: sum ? low / sum : 0, far, hues, sparks })
+    watch.rays.push({ time: now.time, ray, fine, sum, low: sum ? low / sum : 0, far, dye, sparks })
     if (age < 1.2 || watch.size) watch.most = Math.max(watch.most, sum)
     // Over when the light has been gone for a while.
     if (sum < watch.most * 0.02 || sum < 100) watch.dark ||= now.time
@@ -277,19 +283,6 @@ function rayTable(reach) {
 }
 
 const LIGHT = Float32Array.from({ length: 256 }, (_, i) => (i / 255) ** 2.2)
-function addHue(hues, r, g, b, r0, g0, b0) {
-  // The colour of the light that came on top of what was there.
-  const x = LIGHT[r] - LIGHT[r0], y = LIGHT[g] - LIGHT[g0], z = LIGHT[b] - LIGHT[b0]
-  const R = x > 0 ? Math.sqrt(x) : 0, G = y > 0 ? Math.sqrt(y) : 0, B = z > 0 ? Math.sqrt(z) : 0 // nearly the picture's own scale
-  const high = Math.max(R, G, B), low = Math.min(R, G, B), d = high - low
-  if (high <= 0) return
-  // A pixel that is full in its strongest colour has lost its hue in part.
-  const w = high * (Math.max(r, g, b) > 248 ? 0.05 : 1)
-  if (d < 0.2 * high) { hues[HUES] += w; return }
-  const h = high === R ? ((G - B) / d + 6) % 6 : high === G ? (B - R) / d + 2 : (R - G) / d + 4
-  hues[Math.floor(h * HUES / 6) % HUES] += w
-}
-
 function take(data, rgb, count) {
   // Grey, RGB or RGBA.
   const parts = data.length / count

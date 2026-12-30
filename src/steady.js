@@ -27,7 +27,7 @@ export function steadyHand(width, height) {
     // Nothing to hold on to: most likely the hand is where it usually is.
     if (!sure) { x *= Math.exp(-pause / 0.5); y *= Math.exp(-pause / 0.5) }
     if (first || time - learnt > 0.09) { remember(first, first ? 0 : time - learnt); learnt = time }
-    return { x: baseX + x, y: baseY + y, sure, marks }
+    return { x: baseX + x, y: baseY + y, sure }
   }
 
   function look(first, busy) {

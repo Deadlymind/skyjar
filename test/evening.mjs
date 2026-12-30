@@ -422,20 +422,23 @@ function truthOf(shell, show) {
   const curve = []
   const perMetre = camera.focal / shell.distance
   for (let s = 0; s < g.steps; s += 4) {
-    let left = 0, right = 0, far = 0, alive = 0
+    let left = 0, right = 0
+    const alive = []
     for (let i = 0; i < g.n; i++) {
-      const age = s * STEP
-      if (glowOf(age, g.ends[i], g.burn) < 0.35) continue
-      alive++
+      if (glowOf(s * STEP, g.ends[i], g.burn) < 0.35) continue
       const q = i * g.steps + s
       const side = g.x[q] * camera.right[0] + g.z[q] * camera.right[2]
       left = Math.min(left, side); right = Math.max(right, side)
-      far = Math.max(far, Math.hypot(g.x[q], g.y[q], g.z[q]))
+      alive.push(q)
     }
-    if (alive < g.n * 0.5) continue
-    if (shell.kind === 'ring') wide = Math.max(wide, 2 * far)
-    else wide = Math.max(wide, right - left)
-    curve.push([s * STEP, (shell.kind === 'ring' ? far : (right - left) / 2) * perMetre])
+    if (alive.length < g.n * 0.5) continue
+    let across = right - left
+    if (shell.kind === 'ring') {
+      across = 0
+      for (const p of alive) for (const q of alive) across = Math.max(across, Math.hypot(g.x[p] - g.x[q], g.y[p] - g.y[q], g.z[p] - g.z[q]))
+    }
+    wide = Math.max(wide, across)
+    curve.push([s * STEP, across / 2 * perMetre])
   }
 
   // The colours, with their share of the light.

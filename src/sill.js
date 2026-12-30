@@ -164,13 +164,13 @@ export class Sill {
     return { group, lid, slot, paper, thread, swing, turn: 0, push: 0, open: 0, to: 0, tilt: 0, sway: 0, flip: null, held: false };
   }
   // Writes on the tag of a jar: tag(0, "640 m", "away"). Nothing: no tag.
-  tag(slot, big, small = "") {
+  tag(slot, big, small = "", third = "") {
     const jar = this.jars[slot]; if (!jar) return; jar.paper.visible = jar.thread.visible = !!big; if (!big) return this.draw();
     const c = Object.assign(document.createElement("canvas"), { width: 780, height: 500 }), x = c.getContext("2d"), r = random(slot + 5);
     x.fillStyle = "#f4efe3"; x.beginPath(); x.moveTo(96, 24); x.lineTo(730, 24); x.quadraticCurveTo(756, 24, 756, 50); x.lineTo(756, 450); x.quadraticCurveTo(756, 476, 730, 476); x.lineTo(96, 476); x.lineTo(24, 390); x.lineTo(24, 110); x.closePath(); x.fill();
     x.save(); x.clip(); for (let i = 0; i < 900; i++) { x.fillStyle = `rgba(120,96,60,${0.02 + 0.05 * r()})`; x.fillRect(r() * 780, r() * 500, 2 + r() * 26, 1); } const edge = x.createLinearGradient(0, 0, 0, 500); edge.addColorStop(0, "rgba(255,255,255,0.35)"); edge.addColorStop(0.2, "rgba(255,255,255,0)"); edge.addColorStop(1, "rgba(110,84,50,0.16)"); x.fillStyle = edge; x.fillRect(0, 0, 780, 500); x.restore();
     x.globalCompositeOperation = "destination-out"; x.beginPath(); x.arc(92, 250, 20, 0, 7); x.fill(); x.globalCompositeOperation = "source-over"; x.strokeStyle = "#b98d4c"; x.lineWidth = 9; x.beginPath(); x.arc(92, 250, 25, 0, 7); x.stroke();
-    x.fillStyle = "#1a2145"; x.textAlign = "left"; let s = 172; do { x.font = `600 ${s}px Outfit, sans-serif`; s -= 6; } while (x.measureText(big).width > 570 && s > 60); x.fillText(big, 150, small ? 268 : 310); if (small) { let z = 92; do { x.font = `400 ${z}px Outfit, sans-serif`; z -= 4; } while (x.measureText(small).width > 570 && z > 40); x.fillText(small, 154, 392); }
+    x.fillStyle = "#1a2145"; x.textAlign = "left"; let s = 172; do { x.font = `600 ${s}px Outfit, sans-serif`; s -= 6; } while (x.measureText(big).width > 570 && s > 60); const low = third ? 218 : small ? 268 : 310; x.fillText(big, 150, low); const line = (text, y, z) => { do { x.font = `400 ${z}px Outfit, sans-serif`; z -= 3; } while (x.measureText(text).width > 580 && z > 40); x.fillText(text, 154, y); }; if (small) line(small, third ? 322 : 392, third ? 84 : 92); if (third) { x.fillStyle = "#4a5274"; line(third, 418, 64); }
     const map = new THREE.CanvasTexture(c); map.colorSpace = THREE.NoColorSpace; map.anisotropy = 4; jar.paper.material.uniforms.map.value?.dispose(); jar.paper.material.uniforms.map.value = map; this.draw();
   }
   #sparks(slot) {
@@ -212,6 +212,7 @@ export class Sill {
   }
   show(list) {
     while (this.jars.length < Math.min(3, list.length)) this.jars.push(this.#jar(this.jars.length));
+    for (const j of this.jars) if (j.flip) { j.turn = j.flip.from; j.paper.rotation.x = 0; j.flip = null; }
     list.slice(0, 3).forEach((b, i) => this.fill(i, b)); this.list = [...list]; this.resize();
   }
   // An empty jar that waits, with its lid beside it.
@@ -239,7 +240,7 @@ export class Sill {
     // Very wide and low windows show all three jars, others the first two and a part of the third.
     const half = (high / 2) * k, x0 = half - 4.3 > 0.15 * half ? half - 4.3 : half * 0.33, spots = wide ? [[x0, 0.35, 1.06], [Math.min(half * 0.88, x0 + 1.95), -0.9, 0.74], [x0 + 3.5, -1.5, 0.66]] : [[0, 0.2, 1.05], [Math.max(half * 0.98, 1.5), -1.6, 0.74], [-Math.max(half * 1.02, 1.55), -1.9, 0.64]];
     this.jars.forEach(({ group, lid }, i) => { const [x, z, s] = spots[i]; group.position.set(x, 0, z); group.scale.setScalar(s); lid.position.y = 2.185; this.shared.spots.value[i].set(x, z, s); this.#pose(this.jars[i], i); });
-    const foot = (v.set(0, 0, -3.2).project(c).y + 1) / 2 - 0.004; this.wall.uniforms.foot.value = foot; this.wall.uniforms.hush.value = wide ? 0.72 : 0; this.wall.uniforms.look.value.set(k / (4 * (1 - foot)), 1, wide ? 0.42 : 0.3, 0); this.wall.uniforms.bar.value.set(wide ? 0.478 : 0.17, 0.0155, wide ? 0.915 : 0.93, 0.0125);
+    const foot = (v.set(0, 0, -3.2).project(c).y + 1) / 2 - 0.004; this.wall.uniforms.foot.value = foot; this.wall.uniforms.hush.value = wide ? 0.72 : 0; const part = k / (4 * (1 - foot)), pane = own?.pane; this.wall.uniforms.look.value.set(part, 1, pane === undefined ? (wide ? 0.42 : 0.3) : part * (0.5 + pane % Math.max(1, Math.floor(1 / part))), 0); this.wall.uniforms.bar.value.set(pane !== undefined ? 0 : wide ? 0.478 : 0.17, 0.0155, wide ? 0.915 : 0.93, 0.0125); // `pane`: one of many windows side by side
     this.jars.forEach(({ group }, i) => { const q = new THREE.Vector3(group.position.x, HEART * group.scale.x, group.position.z).project(c); this.wall.uniforms.haze.value[i].set((q.x + 1) / 2, (q.y + 1) / 2, 0); });
     this.fire?.forEach((f) => (f.uniforms.unit.value = (h * dpr) / 900 * (wide ? 1 : 0.9) * 4.45 / high)); this.draw();
   }
@@ -296,8 +297,8 @@ export class Sill {
   span(slot) { const g = this.jars[slot].group, b = this.canvas.getBoundingClientRect(), c = this.camera, x = (dx) => new THREE.Vector3(g.position.x + dx * g.scale.x, 1, g.position.z).project(c).x * b.width / 2; return Math.abs(x(1) - x(0)); }
   // A picture of one firework in its jar, as a canvas: for a shelf of small jars and for cards to share.
   // photo({ kind, colors, seed }, { w: 1080, h: 1350, high: 5.2, tag: ["640 m", "away"] }); high: how much of the world fits (3.75 = jar only, 5 = with sky for words). lift: moves everything up by that part of the height, below it comes more of the board's front, room for words too.
-  static photo(burst, { w = 480, h = 600, high = 3.75, lift = high < 4.2 ? -0.13 : 0, moment = 0.42, turn = 0, tag = [], beside = [] } = {}) {
-    const s = (Sill.studio ??= new Sill(document.createElement("canvas"), { still: true, fixed: { w, h } })); s.fixed = { w, h, high, lift, only: !beside.length }; s.clock = 0; s.show([burst, ...beside]); s.jars.forEach((j, i) => { j.group.visible = i <= beside.length; j.turn = i ? 0 : turn; s.#pose(j, i); if (i > beside.length) { s.shared.spots.value[i].set(99, 0, 1); s.fire[i].start = null; } else s.fire[i].start = -RISE - s.fire[i].k.life * moment * (i ? 0.8 : 1); }); s.tag(0, ...tag); s.draw();
+  static photo(burst, { w = 480, h = 600, high = 3.75, lift = high < 4.2 ? -0.13 : 0, moment = 0.42, turn = 0, tag = [], beside = [], pane } = {}) {
+    const s = (Sill.studio ??= new Sill(document.createElement("canvas"), { still: true, fixed: { w, h } })); s.fixed = { w, h, high, lift, pane }; s.clock = 0; s.show([burst, ...beside]); s.jars.forEach((j, i) => { j.group.visible = i <= beside.length; j.turn = i ? 0 : turn; s.#pose(j, i); if (i > beside.length) { s.shared.spots.value[i].set(99, 0, 1); s.fire[i].start = null; } else s.fire[i].start = -RISE - s.fire[i].k.life * moment * (i ? 0.8 : 1); }); s.tag(0, ...tag); s.draw();
     const c = Object.assign(document.createElement("canvas"), { width: w, height: h }); c.getContext("2d").drawImage(s.canvas, 0, 0, w, h); return c;
   }
   static done() { const s = Sill.studio; if (!s) return; Sill.studio = null; s.renderer.dispose(); s.renderer.forceContextLoss(); }

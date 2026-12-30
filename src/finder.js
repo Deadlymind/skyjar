@@ -8,6 +8,7 @@
 //
 // `picture` may get the same array again and again with new content. It answers with how far the
 // hand has moved since the first picture; x and y of the bursts are places in the first picture.
+// `show.news()` tells what is new since it was asked the last time: [{ name, early, burst }].
 //
 // A burst: {
 //   time, x, y, sure        when and where it broke, and how sure it is a burst (0 to 1)
@@ -32,6 +33,7 @@ import { delays, listen } from './sound.js'
 
 export function watchShow(width, height) {
   const film = watchFilm(width, height), times = []
+  const gap = () => { const steps = times.slice(1).map((t, i) => t - times[i]).sort((a, b) => a - b); return steps[steps.length >> 1] ?? 0 }
   return {
     picture(data, time) {
       if (!(time > (times.at(-1) ?? -Infinity))) return film.shift()
@@ -39,24 +41,57 @@ export function watchShow(width, height) {
       film.picture(data, time)
       return film.shift()
     },
+    // While the film still runs. Each burst is described alone here, first while it still burns and
+    // again when it is over; only the end, with all of them known, says it for good. The kind shows
+    // late: until then a burst is just round.
+    news: () => film.news().map(({ name, early, burst }) => {
+      const b = burst && describe(measure([burst])[0], gap())
+      if (b && early) Object.assign(b, { kind: 'round', kindSure: 0 })
+      return { name, early: !!early, burst: b }
+    }),
     end({ sound = null, rate = 0, celsius = 5 } = {}) {
-      const steps = times.slice(1).map((t, i) => t - times[i]).sort((a, b) => a - b), step = steps[steps.length >> 1] ?? 0
-      const looks = measure(film.end()).map(look => describe(look, step))
-      const heard = sound?.length && rate ? listen(sound, rate) : null, speed = speedOfSound(celsius)
-      const first = heard ? findDistances(looks, heard, speed) : { bursts: looks, places: [] }
-      const answer = (result, picked) => ({
-        ...result,
-        pick(burst, delay) {
-          if (!heard) return this
-          const more = new Map([...picked, [result.bursts.indexOf(burst), delay]]), next = findDistances(looks, heard, speed, delay)
-          next.bursts.forEach((b, i) => { b.choices = first.bursts[i].choices })
-          for (const [i, own] of more) Object.assign(next.bursts[i], { delay: own, distance: own * speed, distanceSure: 1, from: 'person', place: 0 })
-          return answer(next, more)
-        },
-      })
-      return answer(first, new Map())
+      const step = gap(), looks = measure(film.end()).map(look => describe(look, step))
+      return withSound(looks, { sound, rate, celsius })
     },
   }
+}
+
+// The bangs come to the bursts, and a person can pick one.
+function withSound(looks, { sound, rate, celsius }) {
+  const heard = sound?.length && rate ? listen(sound, rate) : null, speed = speedOfSound(celsius)
+  const first = heard ? findDistances(looks, heard, speed) : { bursts: looks, places: [] }
+  const answer = (result, picked) => ({
+    ...result,
+    pick(burst, delay) {
+      if (!heard) return this
+      const more = new Map([...picked, [result.bursts.indexOf(burst), delay]]), known = []
+      // Two picks that agree speak for one place, others for two.
+      for (const d of more.values()) if (known.length < 2 && !known.some(k => near(k, d))) known.push(d)
+      const next = findDistances(looks, heard, speed, known)
+      next.bursts.forEach((b, i) => { b.choices = first.bursts[i].choices })
+      for (const [i, own] of more) Object.assign(next.bursts[i], { delay: own, distance: own * speed, distanceSure: 1, from: 'person', place: known.findIndex(k => near(k, own)) })
+      return answer(next, more)
+    },
+  })
+  return answer(first, new Map())
+}
+const near = (a, b) => Math.abs(a - b) < 0.03 + 0.08 * Math.min(a, b)
+
+// A person has tapped a burst that the finder did not see: its place and moment are known, the
+// colours come from this one picture (RGBA), nobody knows its size.
+export function tapped({ time, x, y, data, width, sound, rate, celsius = 5 }) {
+  const height = data.length / 4 / width, sums = new Map()
+  for (let j = Math.max(0, Math.round(y) - 34); j < Math.min(height, y + 34); j++) for (let i = Math.max(0, Math.round(x) - 34); i < Math.min(width, x + 34); i++) {
+    const q = (j * width + i) * 4, r = data[q], g = data[q + 1], b = data[q + 2], most = Math.max(r, g, b), least = Math.min(r, g, b)
+    if (most < 60 || Math.hypot(i - x, j - y) > 34) continue
+    const hue = most - least < 0.16 * most ? null : ((most === r ? (g - b) / (most - least) : most === g ? 2 + (b - r) / (most - least) : 4 + (r - g) / (most - least)) * 60 + 360) % 360
+    const key = hue === null ? -1 : Math.floor(hue / 24), old = sums.get(key) ?? { n: 0, hue: 0 }
+    old.n += (most - 40) * (hue === null ? 0.35 : 1); old.hue += (hue ?? 0) * (most - 40); sums.set(key, old)
+  }
+  const list = [...sums].sort((a, b) => b[1].n - a[1].n).slice(0, 2), all = list.reduce((s, [, v]) => s + v.n, 0)
+  const colours = list.length ? list.map(([key, v]) => ({ hue: key < 0 ? null : v.hue / v.n, share: v.n / all })) : [{ hue: 38, share: 1 }]
+  const look = { time, x, y, sure: 1, kind: 'round', kindSure: 0, colours, radius: 30 * width / 320, radiusSure: 0, curve: [], burn: 1.5, delay: null, distance: null, distanceSure: 0, from: null, choices: [], tapped: true }
+  return withSound([look], { sound, rate, celsius })
 }
 
 function describe(look, step) {
@@ -71,7 +106,7 @@ function describe(look, step) {
   }
 }
 
-export function findDistances(found, heard, speed, known = null) {
+export function findDistances(found, heard, speed, known = []) {
   const { places, bursts: own } = delays(found.map(b => b.time), heard, { known })
   const bursts = found.map((b, i) => {
     const { delay, sure, place, choices } = own[i], burst = { ...b, choices: choices.map(c => ({ ...c, distance: c.delay * speed })) }

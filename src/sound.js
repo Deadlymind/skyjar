@@ -98,7 +98,7 @@ function likeABang(jump, i, list, most) {
 // a near and a far one. The answer: `places` [{ delay, sure, bangs, bursts }], and for every burst
 // { delay, sure, place, choices }. A delay of null means "not sure"; below 0.85 it is a "maybe".
 // `choices` are up to three bangs that fit best, [{ delay, share }]: a person can listen and pick.
-// `known` is the delay of a burst that a person has picked: the others flew from there too.
+// `known`: the delays that a person has picked by ear, one for each place. The others flew from there too.
 
 const HEARD = 0.6 // so many bursts have a bang that a film can hold
 const bell = (x, sd) => Math.exp(-x * x / (2 * sd * sd)) / (sd * 2.5066)
@@ -106,14 +106,14 @@ const bell = (x, sd) => Math.exp(-x * x / (2 * sd * sd)) / (sd * 2.5066)
 const together = (off, delay) => 0.6 * bell(off, 0.008 + 0.015 * delay) + 0.4 * bell(off, 0.02 + 0.06 * delay)
 const same = (a, b) => Math.abs(a - b) < 0.03 + 0.08 * Math.min(a, b)
 
-export function delays(times, { length, bangs }, { sureFrom = 0.7, known = null } = {}) {
+export function delays(times, { length, bangs }, { sureFrom = 0.7, known = [] } = {}) {
   const own = times.map(() => ({ delay: null, sure: 0, place: null, choices: [] })), places = []
   let open = times.map((_, i) => i), free = bangs.filter(b => b.like > -2)
   const chance = (free.length + 1) / (length + 1) // so many jumps come in a second
   for (let place = 0; place < 2; place++) {
     const steps = []
     for (let delay = 0.27; delay < Math.min(4.9, length); delay *= 1.01) {
-      if (known && !place && Math.abs(delay / known - 1) > 0.1) continue
+      if (known[place] && Math.abs(delay / known[place] - 1) > 0.1) continue
       steps.push(explain(delay, times, open, free, length, chance))
     }
     if (!steps.length || !steps.some(s => s.pairs.length)) break
@@ -126,7 +126,7 @@ export function delays(times, { length, bangs }, { sureFrom = 0.7, known = null 
       all += v
       if (same(s.delay, best.delay)) near += v
     }
-    const told = known && !place, sure = told ? 0.999 : near / all
+    const told = !!known[place], sure = told ? 0.999 : near / all
     if (sure < (place ? 0.9 : 0.7)) break
     places.push({ delay: best.delay, sure, bangs: best.pairs.length, bursts: open.length })
     for (const pair of best.pairs) {
@@ -151,10 +151,10 @@ function choices(time, steps, best, free) {
     const delay = bang.time - time
     if (delay < 0.27 || delay > 4.9) continue
     const near = steps.filter(s => Math.abs(s.delay / delay - 1) < 0.03).map(s => s.points)
-    if (near.length) list.push({ delay, share: Math.exp(Math.max(...near) - best.points + 0.8 * bang.like) })
+    if (near.length) list.push({ delay, share: Math.exp(Math.max(...near) - best.points + 0.8 * bang.like), force: bang.force, like: bang.like })
   }
   const all = list.reduce((sum, c) => sum + c.share, 0)
-  return list.sort((a, b) => b.share - a.share).slice(0, 3).map(c => ({ delay: c.delay, share: c.share / all }))
+  return list.sort((a, b) => b.share - a.share).slice(0, 3).map(c => ({ ...c, share: c.share / all }))
 }
 
 // How sure is one pair, when the place is this sure? Counted on evenings of the program. When

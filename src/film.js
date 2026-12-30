@@ -24,7 +24,8 @@ export function watchFilm(width, height) {
   const past = [] // the last pictures, newest last
   let seeds = []
   let open = []
-  const found = []
+  const found = [], fresh = [] // `fresh`: what is new since somebody asked the last time, see news()
+  let names = 0
   let burnt = [] // where a burst was a moment ago: falling embers and smoke
   const rise = new Uint8Array(cw * ch), rough = new Uint16Array(cw * ch), highMost = new Uint8Array(cw * ch), lowMost = new Uint8Array(cw * ch), softMostHigh = new Uint8Array(cw * ch), softMostLow = new Uint8Array(cw * ch)
   let last = -Infinity
@@ -248,13 +249,19 @@ export function watchFilm(width, height) {
     else watch.dark = 0
     if ((watch.dark && now.time - watch.dark > 0.3) || age > 7) watch.over = true
     if (!watch.glance && age > 0.17) glance(watch)
-    if (!watch.size && age > 0.65) firstLook(watch)
+    if (!watch.size && age > 0.65) {
+      firstLook(watch)
+      // Most bursts can be told now, while they still burn.
+      const early = watch.over ? null : judge(watch)
+      if (early?.points > 0) { watch.name = ++names; fresh.push({ name: watch.name, early: true, burst: { ...early, watch: pack(watch) } }) }
+    }
   }
 
   function close(watch) {
-    const burst = judge(watch)
+    const burst = judge(watch), good = burst?.points > 0
+    if (good) found.push({ ...burst, watch: pack(watch) })
+    if (good || watch.name) fresh.push({ name: watch.name ??= ++names, burst: good ? found.at(-1) : null })
     if (!burst) return
-    if (burst.points > 0) found.push({ ...burst, watch: pack(watch) })
     burnt.push({ x: watch.x, y: watch.y + 0.3 * watch.now, r: 1.2 * watch.now, time: watch.rays.at(-1).time })
   }
 
@@ -266,7 +273,9 @@ export function watchFilm(width, height) {
 
   // How far the hand has moved since the first picture.
   const shift = () => ({ x: past.at(-1)?.x ?? 0, y: past.at(-1)?.y ?? 0 })
-  return { picture, end, shift }
+  // [{ name, early, burst }]: a burst that still burns, later the same name again when it is over;
+  // then `burst` is null if it was none after all.
+  return { picture, end, shift, news: () => fresh.splice(0) }
 }
 
 function rayTable(reach) {

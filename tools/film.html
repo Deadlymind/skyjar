@@ -1,0 +1,63 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><title>Make a film of an evening</title><link rel="icon" href="data:,">
+<style>body { font: 18px/1.5 system-ui; padding: 30px; max-width: 44em; } canvas { display: block; max-width: 100%; margin: 20px 0; background: #000; }</style>
+<p id="say">Films for the tests and the example, made by the program in test/evening.mjs. Open this page with ?seed=32 to make one.</p><canvas></canvas>
+<script type="module">
+// An evening of test/evening.mjs as a real film file: H.264 and AAC in an MP4, or what the options ask for.
+import { makeEvening } from "../test/evening.mjs";
+import { mp4 } from "./mp4.js";
+
+window.make = async ({ seed = 32, wish = {}, size = 960, bits = 700000, audioBits = 96000, silent = false, channels = 1, turn = 0, last = false, quicktime = false, uneven = 0, codec = "avc1.42e01f", loud = 1, rate, extra = null, key = 45 } = {}) => {
+  const evening = makeEvening(seed, { ...wish, size }), canvas = document.querySelector("canvas"), say = document.querySelector("#say"), g = canvas.getContext("2d", { alpha: false });
+  let { width: w, height: h } = evening; w -= w % 2; h -= h % 2;
+  // A phone that is held upright stores its pictures lying, and a note how to turn them.
+  const lies = turn % 180 !== 0, W = lies ? h : w, H = lies ? w : h, stored = new OffscreenCanvas(W, H), s = stored.getContext("2d", { alpha: false });
+  canvas.width = w; canvas.height = h;
+  const image = g.createImageData(evening.width, evening.height), pictures = [], problems = [];
+  let config = null;
+  const encoder = new VideoEncoder({ output: (chunk, meta) => { if (meta?.decoderConfig?.description) config = new Uint8Array(meta.decoderConfig.description.slice(0)); const data = new Uint8Array(chunk.byteLength); chunk.copyTo(data); pictures.push({ data, key: chunk.type === "key", time: chunk.timestamp / 1e6 }); }, error: (e) => problems.push(String(e)) });
+  encoder.configure({ codec, width: W, height: H, bitrate: bits, framerate: Math.round(evening.fps), latencyMode: "quality", ...(codec.startsWith("avc") ? { avc: { format: "avc" } } : {}) });
+  let n = 0, k = 0;
+  for (const { time, data } of evening.frames()) {
+    k++;
+    if (uneven && Math.sin(k * 12.9898) * 43758.5453 % 1 > 1 - uneven) continue; // a phone that loses pictures in the dark
+    for (let i = 0, q = 0; i < data.length; i += 3, q += 4) { image.data[q] = data[i]; image.data[q + 1] = data[i + 1]; image.data[q + 2] = data[i + 2]; image.data[q + 3] = 255; }
+    g.putImageData(image, 0, 0); extra?.(g, time, w, h);
+    s.setTransform(1, 0, 0, 1, 0, 0);
+    if (turn) { s.translate(W / 2, H / 2); s.rotate((-turn * Math.PI) / 180); s.drawImage(canvas, -w / 2, -h / 2); } else s.drawImage(canvas, 0, 0);
+    const frame = new VideoFrame(stored, { timestamp: Math.round(time * 1e6) });
+    encoder.encode(frame, { keyFrame: n % key === 0 }); frame.close(); n++;
+    while (encoder.encodeQueueSize > 4) await new Promise((d) => setTimeout(d, 2));
+    if (n % 20 === 0) { say.textContent = `${time.toFixed(1)} of ${evening.duration.toFixed(1)} seconds`; await new Promise((d) => setTimeout(d)); }
+  }
+  await encoder.flush();
+  if (problems.length) throw new Error(problems[0]);
+  const first = pictures[0].time; // the film starts with its first picture
+  pictures.forEach((p, i) => { p.time -= first; p.long = 1 / evening.fps; });
+  let audio = null;
+  if (!silent) {
+    const own = evening.sound(), notes = [], step = rate ?? evening.rate; let sound = own;
+    if (step !== evening.rate) { sound = new Float32Array(Math.floor(own.length * step / evening.rate)); for (let i = 0; i < sound.length; i++) { const p = i * evening.rate / step, a = Math.floor(p); sound[i] = own[a] + ((own[a + 1] ?? own[a]) - own[a]) * (p - a); } }
+    const from = Math.round(first * step), chunk = 4096, samples = []; let note = null;
+    const voice = new AudioEncoder({ output: (c, meta) => { if (meta?.decoderConfig?.description) note = new Uint8Array(meta.decoderConfig.description.slice(0)); const data = new Uint8Array(c.byteLength); c.copyTo(data); samples.push({ data, time: c.timestamp / 1e6, long: 1024 / step }); }, error: (e) => problems.push(String(e)) });
+    voice.configure({ codec: "mp4a.40.2", sampleRate: step, numberOfChannels: channels, bitrate: audioBits });
+    for (let i = from; i < sound.length; i += chunk) {
+      const m = Math.min(chunk, sound.length - i), data = new Float32Array(m * channels);
+      for (let c = 0; c < channels; c++) for (let j = 0; j < m; j++) data[c * m + j] = Math.max(-1, Math.min(1, sound[i + j] * loud));
+      const a = new AudioData({ format: "f32-planar", sampleRate: step, numberOfFrames: m, numberOfChannels: channels, timestamp: Math.round(((i - from) / step) * 1e6), data });
+      voice.encode(a); a.close();
+    }
+    await voice.flush();
+    if (problems.length) throw new Error(problems[0]);
+    const start = samples[0].time; samples.forEach((p, i) => { p.time = (i * 1024) / step; }); notes.push(start);
+    audio = { rate: step, channels, config: note, samples, start: 0 };
+  }
+  const file = mp4({ video: { width: W, height: H, config, samples: pictures, turn }, audio, last, quicktime, created: Date.UTC(2026, 11, 31, 23, 0, 12) });
+  say.textContent = `${n} pictures, ${(file.length / 1e6).toFixed(2)} MB`;
+  return { file, first, truth: evening.truth.map((t) => ({ ...t, time: t.time - first, curve: undefined })), pictures: n, sound: audio?.samples.length ?? 0, note: audio && [...audio.config], firstSound: audio?.samples[0].time };
+};
+// For scripts: the file in letters.
+window.letters = async (options) => { const r = await make(options), b = r.file; let t = ""; for (let i = 0; i < b.length; i += 24576) t += btoa(String.fromCharCode(...b.subarray(i, i + 24576))); return { ...r, file: t }; };
+const q = new URLSearchParams(location.search);
+if (q.has("seed")) { const { file } = await make({ seed: Number(q.get("seed")), size: Number(q.get("size") ?? 960) }), a = document.createElement("a"); a.href = URL.createObjectURL(new Blob([file], { type: "video/mp4" })); a.download = `evening-${q.get("seed")}.mp4`; a.textContent = "Save the film"; document.body.append(a); }
+window.ready = true;
+</script></html>

@@ -16,8 +16,12 @@ const noonOf = day => { const u = new Date(day * 864e5); return new Date(u.getUT
 // Short names keep the link short.
 export async function linkOf(b) {
   const small = { k: b.kind, c: b.colors, n: b.names, s: b.seed, t: b.delay ?? undefined, d: b.distance ?? undefined, w: b.wide ?? undefined, h: b.high ?? undefined, o: b.own || undefined, a: b.date ? dayOf(b.date) : undefined }
-  const here = /^(localhost|127\.|\[::1\])/.test(location.hostname) || location.protocol === 'https:' ? location.href.split('#')[0] : HOME
-  return `${here}#j=${await pack(small)}`
+  const hash = '#j=' + await pack(small)
+  if (typeof document !== 'undefined') {
+    const { shareURL } = await import('./frame.mjs')
+    return shareURL(hash)
+  }
+  return HOME + hash
 }
 export async function jarFrom(hash) {
   const text = /^#j=([\w-]{8,1600})$/.exec(hash)?.[1]

@@ -83,13 +83,15 @@ export function drawnJar(g, x, foot, high, burst, open = 1) {
 
 // The whole window as a drawing, for a device without 3D: the night, the sill, the jar and its paper label.
 //   x: the middle of the jar, top: how much of the picture belongs to words, tag: up to three lines
-export function drawnWindow(g, w, h, { x, top, burst, tag = [], open = 1 }) {
+export function drawnWindow(g, w, h, { x, top, burst, tag = [], open = 1, panorama = false }) {
   const back = h * 0.74, front = h * 0.93, foot = h * 0.86, high = Math.max(80, Math.min(foot - top, w * 0.92, h * 0.7)), wood = '#1b2547'
   const down = (y0, y1, ...inks) => { const l = g.createLinearGradient(0, y0, 0, y1); inks.forEach((ink, i) => l.addColorStop(i / (inks.length - 1), ink)); return l }
+  if (!panorama) {
   g.fillStyle = down(0, back, '#070b1d', '#0d1534', '#1c2350', '#33294f'); g.fillRect(0, 0, w, back)
   const roll = random(11)
   for (let i = 0; i < w / 14; i++) { g.fillStyle = `rgba(${['255,190,110', '255,214,160', '170,205,255', '255,235,205'][Math.floor(roll() * 4)]},${0.10 + 0.22 * roll()})`; g.beginPath(); g.arc(roll() * w, back - h * (0.02 + 0.11 * roll() ** 2), h * (0.004 + 0.010 * roll()), 0, TURN); g.fill() }
   g.fillStyle = wood; g.fillRect(0, h * 0.3, w, h * 0.022); g.fillRect(x + high * 0.62, 0, h * 0.032, back)
+  }
   g.fillStyle = down(back, front, '#262d52', '#343b63'); g.fillRect(0, back, w, front - back)
   g.fillStyle = down(front, h, '#2a2f4d', '#1a1f3a'); g.fillRect(0, front, w, h - front)
   g.fillStyle = 'rgba(4,8,24,0.38)'; g.beginPath(); g.ellipse(x, foot, high * 0.46, high * 0.06, 0, 0, TURN); g.fill()

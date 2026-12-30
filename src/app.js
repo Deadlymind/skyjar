@@ -1,4 +1,4 @@
-import { mountFrame } from './frame.mjs'
+import { modern, mountFrame } from './frame.mjs'
 import { RISE } from './bang.js'
 import { clearest } from './clearest.js'
 import { Ear } from './ear.js'
@@ -43,6 +43,9 @@ const status = text => { $('#status').textContent = ''; requestAnimationFrame(()
 // The jars in 3D come last, when everything else can be used already. Until then a picture stands there
 // (index.html), and where a device cannot show them, or has lost them, a drawing takes their place.
 let sill = null, Sill = null
+const landscape = $('#landscape')
+const titleKey = modern ? 'fieldHead' : 'head'
+const leadKey = modern ? 'fieldIntro' : 'lead'
 const flat = () => 'flat' in document.body.dataset
 const line = new Line($('#line'), { still: calm })
 const round = new Round(null, { still: calm })
@@ -55,15 +58,24 @@ async function glaze() {
     if (!canvas.getContext('webgl2', { antialias: true, alpha: false, powerPreference: 'high-performance' })) return flatten()
     await Promise.all(['./sill.js', '../vendor/three.module.min.js', '../vendor/three.core.js'].map(p => fetched(new URL(p, import.meta.url))))
     ;({ Sill } = await import('./sill.js'))
-    sill = new Sill(canvas, { still: calm })
+    let scenery
+    if (landscape) {
+      await landscape.decode()
+      // A CSS-sized SVG may upload as only part of its intrinsic dimensions.
+      scenery = h('canvas', { width: landscape.naturalWidth, height: landscape.naturalHeight })
+      scenery.getContext('2d').drawImage(landscape, 0, 0, scenery.width, scenery.height)
+    }
+    sill = new Sill(canvas, { still: calm, landscape: scenery })
   } catch (e) { console.info('Drawings instead of 3D:', e.message); sill = Sill = null; return flatten() }
   delete document.body.dataset.flat
+  $('.fallback', panel)?.remove()
+  caption()
   sill.hands()
   sill.lit = slot => { if (!slot) bangFor(0, RISE) }
   sill.bare = CINEMA.includes(now.name); sill.turns = !sill.bare
   let lost = 0
   canvas.addEventListener('webglcontextlost', () => { delete document.body.dataset.glass; lost = setTimeout(flatten, 900) })
-  canvas.addEventListener('webglcontextrestored', () => { clearTimeout(lost); delete document.body.dataset.flat; make(); sill.go(); document.body.dataset.glass = '' })
+  canvas.addEventListener('webglcontextrestored', () => { clearTimeout(lost); delete document.body.dataset.flat; $('.fallback', panel)?.remove(); caption(); make(); sill.go(); document.body.dataset.glass = '' })
   await Promise.all([document.fonts.load('600 40px Outfit').catch(() => 0), example]) // for the paper labels
   make()
   // The still picture in index.html shows the jar closed, so the living one begins closed too: no second lid for a moment.
@@ -79,10 +91,10 @@ function make() {
   panel.parentNode.style.setProperty('--minimum', needed + 'px')
   if (sill) {
     const top = $('h1, h2', panel)
-    sill.side = !upright.matches
+    sill.side = !modern && !upright.matches
     const lid = now.name === 'nothing' ? 58 : 0 // an open lid needs room as well
     // Above the lid stands the headline, in a wide window with some air (the still picture is made with the same share).
-    sill.clearance = (upright.matches && top ? Math.max(top.getBoundingClientRect().bottom - canvas.getBoundingClientRect().top + 14, canvas.clientWidth > 600 ? 0.33 * canvas.clientHeight : 0) : low.matches ? 14 : 84) + lid
+    sill.clearance = modern ? canvas.clientHeight * .135 + lid : (upright.matches && top ? Math.max(top.getBoundingClientRect().bottom - canvas.getBoundingClientRect().top + 14, canvas.clientWidth > 600 ? 0.33 * canvas.clientHeight : 0) : low.matches ? 14 : 84) + lid
     sill.resize()
   }
   if (flat()) paint()
@@ -99,7 +111,10 @@ function paint(since = null) {
   if (c.height !== Math.round(b.height * k)) c.height = Math.round(b.height * k)
   const g = c.getContext('2d'), top = upright.matches ? ($('h1, h2', panel)?.getBoundingClientRect().bottom ?? 60) - b.top + 20 : low.matches ? 14 : 96, open = since === null || calm ? 1 : Math.min(1, (performance.now() - since) / 900)
   g.setTransform(k, 0, 0, k, 0, 0)
-  drawnWindow(g, b.width, b.height, { x: upright.matches ? b.width / 2 : b.width * 0.7, top, burst, tag: burst ? tagOf(burst) : [], open })
+  if (modern) {
+    if (landscape.complete && landscape.naturalWidth) g.drawImage(landscape, 0, 0, b.width, b.height * .75)
+    drawnWindow(g, b.width, b.height, { x: b.width / 2, top: b.height * .135, burst, tag: burst ? tagOf(burst) : [], open, panorama: true })
+  } else drawnWindow(g, b.width, b.height, { x: upright.matches ? b.width / 2 : b.width * 0.7, top, burst, tag: burst ? tagOf(burst) : [], open })
   if (open < 1) painted = requestAnimationFrame(() => paint(since))
 }
 
@@ -107,7 +122,7 @@ function paint(since = null) {
 //   light: seconds until the rocket starts, less than zero for a burst that is open already; lid: it closes at once or before my eyes; all: the two beside light up one after the other
 let standing = null
 function furnish({ light = OPEN, lid = false, all = lid } = {}) {
-  const front = chosen(), beside = now.jar ? [] : now.beside ?? []
+  const front = chosen(), beside = now.jar || modern ? [] : now.beside ?? []
   standing = front?.id ?? null
   if (flat()) paint()
   if (!sill || (!front && !sill.bare)) return
@@ -176,13 +191,38 @@ function farText(b) {
 const sizeText = b => b.wide && b.high ? say('wideHigh', { wide: roughly(b.wide), high: roughly(b.high) }) : b.wide ? say('wide', { wide: roughly(b.wide) }) : b.high ? say('high', { high: roughly(b.high) }) : ''
 function tell(b) { $('#tell').textContent = b ? say('tell', { name: b.own || b.name, distance: farText(b) }) : '' }
 
+function caption() {
+  const b = chosen()
+  if (!b || CINEMA.includes(now.name)) {
+    if (modern) {
+      for (const button of document.querySelectorAll('#exhibit button')) button.hidden = true
+      $('#caption').textContent = ''
+    }
+    return
+  }
+  const key = modern ? (flat() ? 'fieldFlat' : 'fieldSill') : flat() ? 'flatSill' : 'sill'
+  canvas.setAttribute('aria-label', say(key, { name: b.own || b.name }))
+  if (!modern) return
+  const canChoose = !now.jar && ['example', 'done'].includes(now.name) && now.evening?.shown?.length > 1
+  for (const button of document.querySelectorAll('#exhibit button')) button.hidden = !canChoose
+  $('#caption').textContent = b.distance
+    ? say('selected', { name: b.own || b.name, time: say('seconds', { t: decimal(b.delay) }), distance: roughly(b.distance) })
+    : b.own || b.name
+}
+if (modern) {
+  for (const button of document.querySelectorAll('#exhibit button')) button.onclick = () => {
+    const n = now.evening.shown.length
+    choose((now.chosen + Number(button.value) + n) % n)
+  }
+  landscape.addEventListener('load', () => make())
+}
 function choose(i, { swap = true, redraw = true } = {}) {
   now.chosen = i; now.jar = null
   const b = chosen()
   if (!b) return
   line.choose(i)
   if (swap) put(b)
-  canvas.setAttribute('aria-label', say('sill', { name: b.own || b.name }))
+  caption()
   tell(b)
   if (redraw && now.name === 'done') draw({ focus: false })
 }
@@ -219,7 +259,7 @@ function draw({ focus = true } = {}) {
   const { behind, ahead } = steps, before = behind && behind.name !== 'example' && (behind.jar || behind.evening?.shown?.length || open(behind.evening)) ? behind : null
   document.body.toggleAttribute('data-jar', !!now.jar && !CINEMA.includes(name))
   const draws = {
-    example: () => [head(say('head'), 'h1'), h('p', { className: 'lead' }, say('lead')), h('div', { className: 'go' }, openButton(), button('second', say('example'), seeExample)), before ? h('div', { className: 'links' }, backLink(before)) : ahead && showable(ahead) ? h('div', { className: 'links' }, backLink(ahead, () => history.forward())) : null, now.anew ? h('p', { className: 'made' }, say('anew')) : [madeNote(), flatNote()]],
+    example: () => [head(say(titleKey), 'h1'), h('p', { className: 'lead' }, say(leadKey)), h('div', { className: 'go' }, openButton(), button('second', say('example'), seeExample)), before ? h('div', { className: 'links' }, backLink(before)) : ahead && showable(ahead) ? h('div', { className: 'links' }, backLink(ahead, () => history.forward())) : null, now.anew ? h('p', { className: 'made' }, say('anew')) : [madeNote(), flatNote()]],
     opening: () => cinema(stage(now.evening.video), [head(say('opening')), h('p', { className: 'lead', id: 'how-far' })]),
     part: drawPart, tap: () => cinema(stage(now.evening.video), [head(say('tapHead')), h('p', { className: 'lead' }, say('tapText')), h('div', { className: 'go' }, button('main', say('tapGo'), () => now.tapped?.()))]),
     reading: drawReading, check: drawCheck, burst: drawBurst, ear: drawEar, exact: drawExact,
@@ -252,6 +292,7 @@ function draw({ focus = true } = {}) {
   if (shelf.removed[0]?.reason === 'limit' && ['guest', 'done', 'kept'].includes(name))
     parts.push(h('a', { href: '#shelf', className: 'made' }, say('shelfFull', { name: jarName(shelf.removed[0].jar) })))
   lineAt(false); panel.replaceChildren(...parts); lineAt(true)
+  caption()
   make()
   // The keyboard stays where it was, if the same button is still there; else it goes to the headline.
   const again = held && [...panel.querySelectorAll('button')].find(e => e.dataset.key === held && !e.disabled)
@@ -259,7 +300,7 @@ function draw({ focus = true } = {}) {
 }
 const backLink = (s, does = back) => link(open(s.evening) ? 'backToFilm' : 'backToJars', does)
 const madeNote = () => h('p', { className: 'made' }, h('span', {}, say('made')), ' ', h('span', { className: 'mouse' }, say('dropHint')))
-const flatNote = () => flat() ? h('p', { className: 'made' }, say('flat')) : null
+const flatNote = () => flat() ? h('p', { className: 'made fallback' }, say('flat')) : null
 // On a phone the time line stands right below the film where both are needed together.
 const lineBox = $('#line'), lineHome = lineBox.parentNode
 function lineAt(beside) { const show = beside && (upright.matches || low.matches) && (low.matches ? ['reading', 'ear'] : ['check', 'ear']).includes(now.name) && $('.show', panel); if (show) show.append(lineBox); else if (lineBox.parentNode !== lineHome) lineHome.insertBefore(lineBox, $('#tell')); line.back = show ? '#0a1026' : '#121a38' }
@@ -314,15 +355,21 @@ const clock = s => say('timer', { minutes: Math.floor(s / 60), seconds: format(M
 
 // ---- one finished jar ----
 function soundButton() { return button('second', say(now.sound ? 'soundOn' : 'soundOff'), e => { now.sound = !now.sound; e.currentTarget.setAttribute('aria-pressed', String(now.sound)); e.currentTarget.lastChild.textContent = say(now.sound ? 'soundOn' : 'soundOff'); $('use', e.currentTarget).setAttribute('href', now.sound ? '#i-loud' : '#i-quiet'); if (now.sound) again(0); else hush() }, { 'aria-pressed': String(now.sound), id: 'sound' }, icon(now.sound ? 'loud' : 'quiet')) }
+function shelfStatus(evening) {
+  if (evening.made) return say('madeFilm')
+  if (!evening.kept) return say('notKept')
+  const ids = new Set(shelf.jars.map(j => j.id))
+  return evening.shown.every(b => ids.has(b.id)) ? say('keptAll', { n: evening.shown.length }) : ''
+}
 function drawDone(b) {
-  const { evening } = now, n = evening.shown.length, hears = now.film?.sound && evening.length - b.time > 0.6, first = hears && !b.distance, far = now.film && evening.shown.some(b => b.distance)
+  const { evening } = now, hears = now.film?.sound && evening.length - b.time > 0.6, first = hears && !b.distance, far = now.film && evening.shown.some(b => b.distance)
   return [
     head(b.own || b.name),
     h('div', { className: 'facts' }, h('p', { className: 'lead' }, [b.own ? say('statement', { text: b.name }) : '', farText(b), sizeText(b)].filter(Boolean).join(' '))),
     h('div', { className: 'go' }, first ? button('main', say('hear'), () => startEar(now.chosen), {}, icon('loud')) : button('main', say('send'), () => step('send'), {}, icon('send')), soundButton()),
     now.fix ? [kinds(b), h('div', { className: 'links' }, hears && !first ? link('hearAgain', () => startEar(now.chosen)) : null, far && evening.view.ground !== null ? link('exactAgain', () => startExact()) : null, now.film ? link('look', () => { steps.on(); startCheck(now.chosen) }) : null)] : null,
     h('div', { className: 'links' }, link(b.own ? 'rename' : 'name', () => step('name')), far && evening.view.ground === null ? link('exact', () => startExact()) : null, now.fix ? null : link('fix', fix), first ? link('send', () => step('send')) : null, link('another', () => file.click())),
-    h('p', { className: 'made' }, evening.made ? say('madeFilm') : evening.kept ? say('keptAll', { n }) : say('notKept')), flatNote(),
+    h('p', { className: 'made', id: 'shelf-status' }, shelfStatus(evening)), flatNote(),
   ]
 }
 // Everything that SkyJar has decided can be changed here, at any time.
@@ -631,7 +678,7 @@ function finished(i = finest(), name = '') {
   line.choose(i); tell(chosen())
   document.body.removeAttribute('data-cinema'); if (sill) sill.bare = false
   furnish({ light: 0.15, lid: !calm }); go(now.name)
-  canvas.setAttribute('aria-label', say('sill', { name: chosen().own || chosen().name }))
+  caption()
   if (scrollY > 0) scrollTo({ top: 0, behavior: calm ? 'auto' : 'smooth' })
 }
 function keepAll() {
@@ -950,7 +997,11 @@ function removeJar(jar) {
 }
 shelf.changed = () => {
   drawShelf()
-  if (now.name === 'guest' && now.kept && !shelf.jars.some(j => j.id === now.jar.id)) { now.kept = false; draw({ focus: false }) }
+  if (now.name === 'done' && $('#shelf-status')) $('#shelf-status').textContent = shelfStatus(now.evening)
+  if (now.name === 'guest' && now.jar.id !== 'link') {
+    const kept = shelf.jars.some(j => j.id === now.jar.id)
+    if (kept !== now.kept) { now.kept = kept; draw({ focus: false }) }
+  }
 }
 
 // One jar alone on the sill: from the shelf or from a link.
@@ -961,7 +1012,7 @@ function openJar(jar, name) {
   now.giftFailed = now.changeFailed = false
   if (!sill) document.body.dataset.flat = ''
   now.jar = { ...jar, name: nameFor(jar.names, jar.kind) }; now.kept = false
-  canvas.setAttribute('aria-label', say('sill', { name: jarName(jar) }))
+  caption()
   document.body.removeAttribute('data-cinema'); if (sill) sill.bare = false
   now.name = name; furnish({ light: -0.3 }); go(name)
 }

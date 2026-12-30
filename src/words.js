@@ -20,6 +20,17 @@ const en = {
   soundTrack: 'Sound',
   nameplate: 'SkyJar',
   newDesign: 'New design',
+  classicDesign: 'Classic design',
+  dayMode: 'Use light colours',
+  nightMode: 'Use dark colours',
+  fieldHead: 'Your own little sky.',
+  fieldIntro: 'Open a firework film. Match the flash to the bang and keep each burst in a jar.',
+  fieldSill: 'A jar glowing in the mountains. {name}. Press Enter to light it and use the arrow keys to turn it.',
+  fieldFlat: 'A jar glowing in the mountains. {name}. Press Enter to light it.',
+  flatSill: 'A jar on the windowsill. {name}. Press Enter to light it.',
+  previous: 'Previous burst',
+  next: 'Next burst',
+  selected: '{name}, {distance} away. Sound delay {time}.',
   language: 'Language',
   cookie: 'If you change the design with the button at the top, a cookie remembers your choice for a year, in all Loadout apps. It holds nothing else, and changing back deletes it.',
   title: 'SkyJar. Film a firework, keep it in a jar',
@@ -293,7 +304,7 @@ const oneDecimal = new Intl.NumberFormat(locale, { minimumFractionDigits: 1, max
 const plural = new Intl.PluralRules(locale)
 const units = new Intl.ListFormat(locale, { type: 'unit', style: 'short' })
 export const decimal = n => oneDecimal.format(n)
-export const format = n => numbers.format(n)
+export const format = n => numbers.format(n === 0 ? 0 : n)
 export const listOf = items => units.format(items.filter(Boolean))
 export function say(key, values = {}) {
   let text = key.split('.').reduce((o, k) => o?.[k], words) ?? key

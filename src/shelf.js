@@ -57,9 +57,6 @@ function commit(next) {
     const text = JSON.stringify(keep)
     localStorage.setItem(KEY, text)
     if (localStorage.getItem(KEY) !== text) throw new Error('Shelf changed')
-    list = keep; removed = undo
-    shelf.changed?.()
-    return true
   } catch {
     try {
       if (before === null) localStorage.removeItem(REMOVED)
@@ -68,6 +65,9 @@ function commit(next) {
     read()
     return false
   }
+  list = keep; removed = undo
+  shelf.changed?.()
+  return true
 }
 read()
 

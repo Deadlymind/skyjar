@@ -8,7 +8,7 @@ import { fileURLToPath } from "node:url";
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 // These stay out: what only builders need, and pictures that only other websites show.
-const skip = new Set(["tools", "test", "node_modules", "README.md", "404.html", "sw.js", "share.jpg", "site", "site.tar.gz", "site.sha256"]);
+const skip = new Set(["tools", "test", "node_modules", "README.md", "sw.js", "share.jpg", "site", "site.tar.gz", "site.sha256"]);
 const files = [];
 (function walk(folder) {
   for (const name of readdirSync(path.join(root, folder)).sort()) {
@@ -19,9 +19,17 @@ const files = [];
 })("");
 const hash = createHash("sha256");
 let size = 0;
-for (const file of files) { const data = readFileSync(path.join(root, file)); size += data.length; hash.update(file).update(data); }
-const list = ["./", ...files.filter((file) => file !== "index.html")], page = path.join(root, "sw.js"), old = readFileSync(page, "utf8");
-const fresh = old.replace(/^const version = .*$/m, `const version = "${hash.digest("hex").slice(0, 10)}";`).replace(/^const files = .*$/m, `const files = ${JSON.stringify(list)};`);
+for (const file of files) {
+  const data = readFileSync(path.join(root, file))
+  size += data.length
+  const text = /\.(?:m?js|css|json|svg|webmanifest|html)$/.test(file)
+  hash.update(file).update(text ? data.toString('utf8').replaceAll('\r\n', '\n') : data)
+}
+const list = files.filter(file => !/(^|\/)index\.html$|(^|\/)404\.html$/.test(file)).map(file => '/' + file)
+const page = path.join(root, 'sw.js'), old = readFileSync(page, 'utf8').replaceAll('\r\n', '\n')
+const body = old.slice(old.indexOf("// 'cacheName'"))
+const version = hash.update(body).digest("hex").slice(0, 10)
+const fresh = "const prefix='skyjar-';\nconst cacheName=prefix+'" + version + "';\nconst files=" + JSON.stringify(list) + ";\n" + body
 if (process.argv.includes("--check")) {
   if (fresh !== old) { console.log("sw.js is out of date: run node tools/offline.mjs"); process.exit(1); }
   console.log(`sw.js is right: ${list.length} files, ${Math.round(size / 1024)} KB`);

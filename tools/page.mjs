@@ -29,7 +29,7 @@ function save(name, fresh) {
   } else writeFileSync(path.join(root, name), fresh)
 }
 
-for (const name of ['index.html', '404.html']) {
+for (const name of ['index.html', '404.html', '_new/index.html', '_new/404.html']) {
   const fresh = input(name)
   .replace(/( data-content="([\w.]+)") content="[^"]*"/g, (_, mark, key) => mark + ' content="' + word(key) + '"')
   .replace(/(<(\w+)\b[^>]*\sdata-say="([\w.]+)"[^>]*>)[^<]*(<\/\2>)/g, (_, open, tag, key, close) => open + word(key) + close)

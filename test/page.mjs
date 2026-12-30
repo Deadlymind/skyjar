@@ -17,7 +17,7 @@ const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..'), r
 for (const tool of ['tools/page.mjs', 'tools/offline.mjs']) console.log(execFileSync(process.execPath, [path.join(root, tool), '--check'], { encoding: 'utf8' }).trim())
 
 // Every sentence is used somewhere.
-const code = readdirSync(path.join(root, 'src')).filter(f => f !== 'words.js').map(f => read('src/' + f)).join('\n') + read('index.html') + read('404.html') + read('tools/page.mjs') + read('tools/share.html')
+const code = readdirSync(path.join(root, 'src')).filter(f => f !== 'words.js').map(f => read('src/' + f)).join('\n') + read('index.html') + read('404.html') + read('_new/index.html') + read('styles/new.css') + read('tools/page.mjs') + read('tools/share.html')
 const unused = Object.keys(words).filter(key => !new RegExp(`['".\`]${key}(['".\`]|\\b)`).test(code))
 assert.deepEqual(unused, [], 'sentences that nobody ever sees')
 
@@ -29,6 +29,7 @@ assert.equal(say('shelfAdded', { n: 2 }), 'Added 2 jars.')
 assert.equal(roughly(994.99), '990 m')
 assert.equal(roughly(995), '1.0 km')
 assert.equal(say('temperature', { value: -4 }), '-4 °C')
+assert.equal(say('seconds', { t: -0 }), '0 s')
 assert.equal(say('tell', { name: '// The page offers{distance}', distance: 'next' }), '// The page offers{distance}. next')
 
 // The page offers at most twelve bursts, never the whole sky as one, and always those that a person has shown.

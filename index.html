@@ -50,7 +50,7 @@
   <nav>
     <a href="#shelf" data-say-label="navShelf" aria-label="Your shelf" id="to-shelf"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 21h18M4 17V8h6v9zM14 17V5h6v12z"/></svg><span data-say="navShelf">Your shelf</span></a>
     <a href="#how" data-say-label="navHow" aria-label="How to film tonight"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M9 9a3 3 0 1 1 4 3c-1 .4-1 1-1 2m0 2.6v.1"/></svg><span data-say="navHow">How to film tonight</span></a>
-    <a data-switch href="?look=new-kept" rel="noopener" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="3"/><path d="M10 3v18m0-11h11"/></svg><span data-say="newDesign">New design</span></a>
+    <a data-switch href="?look=new-kept" rel="noopener"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="3"/><path d="M10 3v18m0-11h11"/></svg><span data-say="newDesign">New design</span></a>
     <label class="language"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><ellipse cx="12" cy="12" rx="4" ry="9"/><path d="M3 12h18"/></svg><select data-language data-say-label="language" aria-label="Language"></select></label>
   </nav>
 </header>
@@ -70,7 +70,7 @@
       <h1 data-say="head">Film a firework. Keep it in a jar.</h1>
       <p class="lead" data-say="lead">Match the flash to the bang to see how far away each burst was.</p>
       <div class="go"><label class="main" for="file"><svg aria-hidden="true"><use href="#i-film"/></svg><span data-say="open">Open a film</span></label><a class="second" href="#example" data-say="example">See an example</a></div>
-      <noscript><style>.go { display: none !important; }</style><p class="lead" data-say="noScript">SkyJar runs inside your browser, as a program in JavaScript. Please switch it on for this page.</p></noscript>
+      <noscript><style>.go, .language, [data-theme-toggle], #exhibit figcaption, #shelf, #to-shelf { display: none !important; }</style><p class="lead" data-say="noScript">SkyJar runs inside your browser, as a program in JavaScript. Please switch it on for this page.</p></noscript>
       <p class="made"><span data-say="made">These jars come from a computer-made film.</span> <span class="mouse" data-say="dropHint">You can also drop a film anywhere on this page.</span></p>
     </div>
     <input id="file" type="file" accept="video/*" autocomplete="off" hidden>

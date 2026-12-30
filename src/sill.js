@@ -66,7 +66,8 @@ float glow(float s) { float age = s / (life * (0.78 + 0.34 * seed.x)); float g =
 vec3 ink(float s) { float age = clamp(s / life, 0.0, 1.0); vec3 c = mix(c1, c2, smoothstep(0.28 + 0.2 * seed.z, 0.62 + 0.2 * seed.z, age)); return mix(vec3(1.0, 0.93, 0.78), c, smoothstep(0.0, 0.13, s)); }`;
 
 export class Sill {
-  constructor(canvas, { still = false, fixed = null } = {}) { // fixed: { w, h, high, only, lift } for pictures of a given size, see photo()
+  constructor(canvas, { still = false, fixed = null, landscape = null } = {}) { // fixed: { w, h, high, only, lift } for pictures of a given size, see photo()
+    this.landscape = landscape;
     this.canvas = canvas; this.still = still; this.fixed = fixed; this.jars = []; this.clock = 0; this.wake = 0;
     const g = this.renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: false, powerPreference: "high-performance" });
     g.outputColorSpace = THREE.LinearSRGBColorSpace; g.autoClear = false; THREE.ColorManagement.enabled = false;
@@ -79,7 +80,7 @@ export class Sill {
     document.addEventListener("visibilitychange", () => this.go());
   }
   #window() {
-    const map = new THREE.CanvasTexture(city(3072, 768)); map.colorSpace = THREE.NoColorSpace; map.generateMipmaps = false; map.minFilter = THREE.LinearFilter;
+    const map = new THREE.CanvasTexture(this.landscape ?? city(3072, 768)); map.colorSpace = THREE.NoColorSpace; map.generateMipmaps = false; map.minFilter = THREE.LinearFilter;
     const m = this.wall = new THREE.ShaderMaterial({ depthWrite: false, depthTest: false, uniforms: { map: { value: map }, hush: { value: 0 }, look: { value: new THREE.Vector4(1, 1, 0, 0) }, bar: { value: new THREE.Vector4(0.7, 0.02, 0.2, 0.02) }, foot: { value: 0.3 }, ...this.shared, haze: { value: Array.from({ length: 3 }, () => new THREE.Vector3(0, 0, 0)) } },
       vertexShader: `varying vec2 v; void main() { v = uv; gl_Position = vec4(position.xy, 0.999, 1.0); }`,
       fragmentShader: `${noise} varying vec2 v; uniform sampler2D map; uniform vec4 look, bar; uniform float foot, hush; uniform vec2 size; uniform vec3 inks[3]; uniform vec3 haze[3];
@@ -260,6 +261,10 @@ export class Sill {
     const half = (high / 2) * k, x0 = half - 4.3 > 0.15 * half ? half - 4.3 : half * 0.33, spots = wide ? [[x0, 0.35, 1.06], [Math.min(half * 0.88, x0 + 1.95), -0.9, 0.74], [x0 + 3.5, -1.5, 0.66]] : [[0, 0.2, 1.05], [Math.max(half * 0.98, 1.5), -1.6, 0.74], [-Math.max(half * 1.02, 1.55), -1.9, 0.64]];
     this.jars.forEach(({ group, lid }, i) => { const [x, z, s] = spots[i]; group.position.set(x, 0, z); group.scale.setScalar(s); lid.position.y = 2.185; this.shared.spots.value[i].set(this.bare ? 99 : x, z, s); group.visible = !this.bare; if (this.bare) this.fire[i].start = null; this.#pose(this.jars[i], i); });
     const foot = (v.set(0, 0, -3.2).project(c).y + 1) / 2 - 0.004; this.wall.uniforms.foot.value = foot; this.wall.uniforms.hush.value = wide ? 0.72 : 0; const part = k / (4 * (1 - foot)), pane = own?.pane; this.wall.uniforms.look.value.set(part, 1, pane === undefined ? (wide ? 0.42 : 0.3) : part * (0.5 + pane % Math.max(1, Math.floor(1 / part))), 0); this.wall.uniforms.bar.value.set(pane !== undefined ? 0 : wide ? 0.478 : 0.17, 0.0155, wide ? 0.915 : 0.93, 0.0125); // `pane`: one of many windows side by side
+    if (this.landscape) {
+      this.wall.uniforms.look.value.set(1, 1, 0.5, 0);
+      this.wall.uniforms.bar.value.set(-1, 0.02, -1, 0.02);
+    }
     this.jars.forEach(({ group }, i) => { const q = new THREE.Vector3(group.position.x, HEART * group.scale.x, group.position.z).project(c); this.wall.uniforms.haze.value[i].set((q.x + 1) / 2, (q.y + 1) / 2, 0); });
     this.fire?.forEach((f) => (f.uniforms.unit.value = (h * dpr) / 900 * (wide ? 1 : 0.9) * 4.45 / high)); this.draw();
   }

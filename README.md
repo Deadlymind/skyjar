@@ -8,6 +8,12 @@ Use it at https://skyjar.deadlymind.com
 
 Everything happens in your browser. The film is never sent to anybody. The shelf stores jar measurements, colours, names and dates on this device. A shared link contains those details. The film stays in the browser. A clip can include sound from it.
 
+## Two designs
+
+Classic opens first. Choose **New design** for one jar against an alpine sky. Browse the bursts with the arrows under it. In that design you can switch between light and dark colours. Both designs share the same film reader, shelf and exports. Changing design with a film open leaves it in its tab. A shared link opens the sender’s design for this visit.
+
+The switch stores a design cookie across Loadout apps for a year. Switching back clears it. After the first full visit, both designs work offline. The language menu currently contains English only.
+
 ## Keeping jars
 
 The shelf holds 400 jars. **Take away** moves one into the recovery list below the shelf. It works after a reload. The oldest jar moves there when the shelf fills up, and restoring a jar to a full shelf moves another one out. The list remembers up to 400 removed jars. Clearing browser data removes both lists.
@@ -83,6 +89,8 @@ Then open http://localhost:4424.
 
 ## Tests
 
+The read-only workflow on `next` runs the finder tests and Playwright in Chromium, Firefox and WebKit. It also tries both designs against the Caddy rules in a local container on the runner. The small WebM test film is an excerpt of the synthetic example.
+
 `node test/shelf.mjs` checks shelf recovery, failed saves, two tabs, backup import and the numbers in shared links.
 
 `node test/all.mjs` runs all tests in about a minute. Each measurement has a control, for example a finder that calls everything a burst: it has to fail.
@@ -98,6 +106,6 @@ After changing words or files, run `node tools/page.mjs` and then `node tools/of
 ## What is in here from others
 
 - three.js 0.188 in `vendor`, MIT licence
-- the typeface Outfit in `fonts`, SIL Open Font License
+- Outfit, DM Serif Display and Sora in `fonts`, SIL Open Font License
 
 The film of the example is made by the program itself.

@@ -47,6 +47,8 @@ The tests use evenings that a program makes (`test/evening.mjs`): rockets with w
 
 **What nobody knows yet.** Nobody has used SkyJar on a real evening with a phone in the hand. In the real films the finder alone sees too much or too little when the camera swings, when a whole town shoots, or when many bursts open at the same time. That is why the last word is yours. The numbers of the width are only as good as the guess that your phone has an ordinary lens of 26 millimetres and that you did not zoom. If you did, you can say so.
 
+The whole way through the page was tried in Chrome, Firefox and WebKit (the engine of Safari) on computers without a graphics card, not on a real phone.
+
 Also not tried on real devices: HEVC and HDR films of an iPhone, films with changing pictures per second, and phones that turn the sound down after a bang. The page has a sentence and a way out for each of them.
 
 ## Run it on your computer

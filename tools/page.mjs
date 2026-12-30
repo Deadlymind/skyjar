@@ -8,6 +8,7 @@ import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { drawings } from './drawings.js'
 import { say, tested, words } from '../src/words.js'
+import { languages, loadPack } from './packs.mjs'
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
 const safe = text => text.replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;').replaceAll('"', '&quot;')
@@ -50,4 +51,15 @@ for (const name of ['index.html', '404.html', '_new/index.html', '_new/404.html'
 const manifest = input('app.webmanifest')
   .replace(/"(short_name|name|description)": "[^"]*"/g, (_, key) => '"' + key + '": ' + JSON.stringify(say(key === 'description' ? 'manifest' : 'nameplate')))
 save('app.webmanifest', manifest)
+// Use one path per language, independent of the design cookie. Both the
+// local server and the release serve these files from the same directory.
+for (const lang of languages) {
+  if (lang === 'en') continue
+  const { words } = await loadPack(lang)
+  const local = {
+    ...JSON.parse(manifest), lang, dir: ['ar','ur'].includes(lang) ? 'rtl' : 'ltr',
+    description: words.manifest, start_url: '/?lang=' + lang
+  }
+  save('locales/' + lang + '.webmanifest', JSON.stringify(local) + '\n')
+}
 console.log('First screen, preview, manifest and 404 use the words table, ' + needed.size + ' preloads')

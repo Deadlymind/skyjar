@@ -1,5 +1,5 @@
 const prefix='skyjar-';
-const cacheName=prefix+'c357a2ac7a';
+const cacheName=prefix+'da3e25c684';
 const files=["/app.webmanifest","/example.json","/example.mp4","/fonts/dm-serif-display.woff2","/fonts/outfit.woff2","/fonts/sora.woff2","/icon-180.png","/icon-192.png","/icon-512.png","/icon.svg","/pictures/ridge.svg","/pictures/sill-low-plain.webp","/pictures/sill-low.webp","/pictures/sill-phone-plain.webp","/pictures/sill-phone.webp","/pictures/sill-square-plain.webp","/pictures/sill-square.webp","/pictures/sill-wide-plain.webp","/pictures/sill-wide.webp","/pictures/skyjar-plain.webp","/pictures/skyjar.webp","/src/app.js","/src/arrive.js","/src/bang.js","/src/box.js","/src/burst.js","/src/clearest.js","/src/clip.js","/src/ear.js","/src/film.js","/src/finder.js","/src/flower.js","/src/frame.mjs","/src/heights.js","/src/kinds.js","/src/line.js","/src/link.js","/src/look.js","/src/metres.js","/src/page.mjs","/src/reader.js","/src/ring.js","/src/round.js","/src/shape.js","/src/share.js","/src/shelf.js","/src/sill.js","/src/sound.js","/src/speaker.js","/src/steady.js","/src/steps.js","/src/take.js","/src/tapped.js","/src/taught.js","/src/why.js","/src/words.js","/src/worker.js","/src/worth.js","/styles/locale.css","/styles/main.css","/styles/new.css","/vendor/three.core.js","/vendor/three.module.min.js"];
 // 'cacheName', 'prefix' and 'files' are defined in sw.js. Cache one
 // complete shell before activation, never use cookies to populate it.
@@ -124,15 +124,15 @@ self.addEventListener('fetch',event=>{
     const cache=await caches.open(cacheName);
     if(request.mode==='navigate')return navigate(request,url,cache);
     if(translated.test(url.pathname))return loadTable(url.pathname,cache);
-    if(url.pathname==='/app.webmanifest'){
-      const lang=url.searchParams.get('lang'), path='/locales/'+lang+'.json';
-      const manifest=await cache.match(url.pathname,{ignoreVary:true});
+    if(url.pathname.startsWith('/locales/') && url.pathname.endsWith('.webmanifest')){
+      const path=url.pathname.replace(/\.webmanifest$/,'.json');
+      const manifest=await cache.match('/app.webmanifest',{ignoreVary:true});
       if(manifest&&translated.test(path)){
         try{
           const pack=await (await loadTable(path,cache)).json();
-          const data=await manifest.clone().json();
+          const lang=pack.lang, data=await manifest.clone().json();
           return Response.json({...data,lang,dir:['ar','ur'].includes(lang)?'rtl':'ltr',
-            description:pack.words.manifest,start_url:'./?lang='+lang},
+            description:pack.words.manifest,start_url:'/?lang='+lang},
             {headers:{'Content-Type':'application/manifest+json'}});
         }catch{return manifest;}
       }

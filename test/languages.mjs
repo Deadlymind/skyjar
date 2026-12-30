@@ -4,6 +4,7 @@ import {readFile} from 'node:fs/promises'
 import assert from 'node:assert/strict'
 import {languages,loadPack} from '../tools/packs.mjs'
 import {checkPage} from './preview.mjs'
+import {checkManifest} from './manifest.mjs'
 import {inspectLayout} from './geometry.mjs'
 
 const home='https://skyjar.deadlymind.com/'
@@ -11,6 +12,7 @@ const sizes=[[320,568],[390,844],[1440,900]]
 const browser=await chromium.launch({args:['--host-resolver-rules=MAP *.deadlymind.com 127.0.0.1:443','--ignore-certificate-errors']})
 const options={ignoreHTTPSErrors:true,reducedMotion:'reduce',colorScheme:'light'}
 const complete=new Set(['de','ja','hi','ar','ru'])
+const layoutFailures=[]
 
 async function priority() {
   const ctx=await browser.newContext({...options,locale:'de-DE',serviceWorkers:'block'})
@@ -23,7 +25,8 @@ async function priority() {
       await page.waitForFunction(()=>window.ready)
       assert.equal(await page.locator('[data-language]').inputValue(),lang)
       assert.equal(await page.title(),(await loadPack(lang)).words.title)
-      assert.deepEqual([...requests],lang==='en'?[]:['/locales/'+lang+'.json'])
+      assert.deepEqual([...requests].filter(file=>file.endsWith('.json')),lang==='en'?[]:['/locales/'+lang+'.json'])
+      for(const file of requests)assert(['/locales/'+lang+'.json','/locales/'+lang+'.webmanifest'].includes(file),file)
     }
     await visit('','de')
     await page.evaluate(()=>localStorage.setItem('loadout.language','ja'))
@@ -66,13 +69,13 @@ async function journey(lang,modern){
       await page.setViewportSize({width,height})
       await page.evaluate(()=>scrollTo({top:0,behavior:'instant'}))
       const {issues,dir,lang:actual}=await page.evaluate(inspectLayout)
-      assert.equal(actual,lang)
-      assert.equal(dir,rtl?'rtl':'ltr')
+      if(actual!==lang)issues.push('wrong language '+actual)
+      if(dir!==(rtl?'rtl':'ltr'))issues.push('wrong direction '+dir)
       const file=path+width+'-'+stage+'.jpg'
       const opts={path:file,quality:80,animations:'disabled'}
       if(stage==='start'||stage==='missing')await page.screenshot({...opts,fullPage:true})
       else await page.locator('section.window').screenshot(opts)
-      assert.deepEqual(issues,[],file+' '+issues.join(', '))
+      if(issues.length)layoutFailures.push(file+' '+issues.join(', '))
     }
   }
   page.setDefaultTimeout(22000)
@@ -85,10 +88,15 @@ async function journey(lang,modern){
       const source=await response.text()
       assert.deepEqual(await page.evaluate(checkPage,{source,lang,modern,words,missing,languages}),[])
     }
-    const manifest=await ctx.request.get(home+'app.webmanifest?lang='+lang)
-    assert.equal((await manifest.json()).description,words.manifest)
     await page.goto(home+query)
     await ready(lang)
+    // Follow the page's real link with the design cookie. This direct HTTP
+    // check must not be satisfied by a service worker's cached translation.
+    const href=await page.locator('link[rel=manifest]').evaluate(el=>el.href)
+    assert.equal(new URL(href).origin,new URL(home).origin)
+    const manifest=await ctx.request.get(href)
+    assert.equal(manifest.status(),200)
+    checkManifest(await manifest.json(),href,lang,words)
     assert.equal(await page.title(),words.title)
     assert.equal(await page.locator('html').getAttribute('data-look')||'classic',design)
     assert.equal(await page.locator('[data-language] option').count(),20)
@@ -188,6 +196,12 @@ async function journey(lang,modern){
       await change('en')
       await change(lang)
       assert.equal(new URL(page.url()).hash,new URL(gift).hash)
+      const offline=await page.evaluate(async()=>{
+        const href=document.querySelector('link[rel=manifest]').href
+        return {href,data:await (await fetch(href)).json()}
+      })
+      assert.equal(offline.href,href)
+      checkManifest(offline.data,offline.href,lang,words)
       await ctx.setOffline(false)
     }
     const missing=await page.goto(home+'missing'+query)
@@ -203,6 +217,13 @@ async function journey(lang,modern){
 }
 
 try{
-  await priority()
-  for(const lang of languages)for(const modern of [false,true])await journey(lang,modern)
+  const failed=[]
+  try{await priority()}catch(error){failed.push(error)}
+  for(const lang of languages)for(const modern of [false,true]){
+    try{await journey(lang,modern)}
+    catch(error){failed.push(new Error(lang+' '+(modern?'new':'classic')+' '+error.stack))}
+  }
+  for(const issue of layoutFailures)console.error(issue)
+  if(layoutFailures.length)failed.push(new Error(layoutFailures.length+' screenshots failed layout checks'))
+  if(failed.length)throw new AggregateError(failed,'Localized SkyJar checks failed')
 }finally{await browser.close()}

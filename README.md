@@ -103,7 +103,7 @@ The read-only workflow on `next` runs the finder tests and Playwright in Chromiu
 
 `tools/film.html` turns an evening of the program into a real film file. The example was made with it, too.
 
-After changing words or files, run `node tools/page.mjs` and then `node tools/offline.mjs`. The first writes the words of the first screen into `index.html`, so that they stand there before the program has come (the pictures in `pictures/` show the same jars until then). The second writes the list that lets the app open without a connection.
+After changing words or files, run `node tools/page.mjs` and then `node tools/offline.mjs`. The first writes the words of the first screen into `index.html` and the translated install details into `locales/*.webmanifest`. Both designs share those files and the same installed app identity. The second writes the list that lets the app open without a connection.
 
 ## What is in here from others
 

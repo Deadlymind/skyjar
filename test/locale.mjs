@@ -2,6 +2,7 @@ import assert from 'node:assert/strict'
 import {languages,loadPack,English} from '../tools/packs.mjs'
 import {say,useLanguage} from '../src/words.js'
 import {readFileSync} from 'node:fs'
+import {checkManifest} from './manifest.mjs'
 
 // Names, the site address, native language names and these cognates really coincide.
 const identical={
@@ -18,6 +19,8 @@ function scan(source,target,lang,key=''){
 
 for(const lang of languages){
   const pack=await loadPack(lang)
+  const path=lang==='en'?'/app.webmanifest':'/locales/'+lang+'.webmanifest'
+  checkManifest(JSON.parse(readFileSync('.'+path)),'https://skyjar.deadlymind.com'+path,lang,pack.words)
   if(lang!=='en')scan(English,pack.words,lang)
   useLanguage(pack)
   for (const [key,entry] of Object.entries(pack.words)) {

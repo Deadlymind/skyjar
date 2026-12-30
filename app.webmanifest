@@ -2,15 +2,18 @@
   "name": "SkyJar",
   "short_name": "SkyJar",
   "description": "Film a firework, keep it in a jar. Match light and sound to estimate the distance.",
-  "start_url": "./",
-  "scope": "./",
+  "id": "/",
+  "lang": "en",
+  "dir": "ltr",
+  "start_url": "/",
+  "scope": "/",
   "display": "standalone",
   "background_color": "#0a1026",
   "theme_color": "#0a1026",
   "icons": [
-    { "src": "icon.svg", "type": "image/svg+xml", "sizes": "any" },
-    { "src": "icon-192.png", "type": "image/png", "sizes": "192x192" },
-    { "src": "icon-512.png", "type": "image/png", "sizes": "512x512" },
-    { "src": "icon-512.png", "type": "image/png", "sizes": "512x512", "purpose": "maskable" }
+    { "src": "/icon.svg", "type": "image/svg+xml", "sizes": "any" },
+    { "src": "/icon-192.png", "type": "image/png", "sizes": "192x192" },
+    { "src": "/icon-512.png", "type": "image/png", "sizes": "512x512" },
+    { "src": "/icon-512.png", "type": "image/png", "sizes": "512x512", "purpose": "maskable" }
   ]
 }

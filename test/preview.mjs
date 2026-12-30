@@ -24,6 +24,7 @@ export function checkPage({source,lang,modern,words,missing,languages}) {
     check(doc.querySelector('h1')?.textContent,modern?words.fieldHead:words.head)
     check(doc.querySelector('meta[name=description]')?.content,words.description)
     check(doc.querySelector('link[rel=canonical]')?.href,url(lang).href)
+    check(doc.querySelector('link[rel=manifest]')?.getAttribute('href'),lang==='en'?'/app.webmanifest':'/locales/'+lang+'.webmanifest')
     check(doc.querySelector('meta[property="og:url"]')?.content,url(lang).href)
     check(doc.querySelector('meta[property="og:image"]')?.content,url(lang).origin+(lang==='en'?'/share.jpg':'/social/'+lang+'.jpg'))
     check(doc.querySelectorAll('link[hreflang]').length,21)

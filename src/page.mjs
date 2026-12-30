@@ -46,7 +46,7 @@ export function translatePage({html,lang,words,languages,tested}) {
       doc.head.append(link)
     }
     const manifest = doc.querySelector('link[rel="manifest"]')
-    manifest.setAttribute('href', 'app.webmanifest' + (lang==='en' ? '' : '?lang=' + lang))
+    manifest.setAttribute('href', lang==='en' ? '/app.webmanifest' : '/locales/'+lang+'.webmanifest')
     const choice = doc.querySelector('[data-switch]')
     choice.setAttribute('href','?look=' + (modern ? 'classic' : 'new-kept') + (lang==='en' ? '' : '&lang=' + lang))
     for (const [i,el] of [...doc.querySelectorAll('.tips li')].entries()) {

@@ -17,7 +17,6 @@ const browser=await chromium.launch()
 try {
   const page=await browser.newPage()
   await page.route('**/*', route=>route.abort())
-  const manifest=JSON.parse(await readFile('app.webmanifest'))
   for(const lang of languages){
     const {words}=await loadPack(lang)
     for(const base of ['','_new']){
@@ -26,12 +25,6 @@ try {
       for(const file of ['index.html','404.html']){
         const html=await readFile(join(base,file),'utf8')
         await writeFile(join(folder,file),await page.evaluate(translatePage,{html,lang,words,languages,tested}))
-      }
-      if(!base && lang!=='en'){
-        await writeFile(join(folder,'app.webmanifest'),JSON.stringify({
-          ...manifest,lang,dir:['ar','ur'].includes(lang)?'rtl':'ltr',
-          description:words.manifest,start_url:'./?lang='+lang
-        }))
       }
     }
   }

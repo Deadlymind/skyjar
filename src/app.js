@@ -240,7 +240,7 @@ const flatNote = () => flat() ? h('p', { className: 'made' }, say('flat')) : nul
 const lineBox = $('#line'), lineHome = lineBox.parentNode
 function lineAt(beside) { const show = beside && (upright.matches || low.matches) && (low.matches ? ['reading', 'ear'] : ['check', 'ear']).includes(now.name) && $('.show', panel); if (show) show.append(lineBox); else if (lineBox.parentNode !== lineHome) lineHome.insertBefore(lineBox, $('#tell')); line.back = show ? '#0a1026' : '#121a38' }
 for (const m of [upright, low]) m.addEventListener('change', () => lineAt(true))
-function go(name, more = {}) { now.stopClip?.abort(); line.seek = null; if (!['done', 'kept'].includes(name)) now.fix = false; Object.assign(now, more, { name }); if (name !== 'ear') { now.loop?.stop(); line.pull() } if (name !== 'check') round.stop(); draw(); if (panel.getBoundingClientRect().top < -40 || scrollY > innerHeight * 0.5) scrollTo({ top: 0, behavior: calm ? 'auto' : 'smooth' }) }
+function go(name, more = {}) { const enters = CINEMA.includes(name) && !CINEMA.includes(now.name); now.stopClip?.abort(); line.seek = null; if (!['done', 'kept'].includes(name)) now.fix = false; Object.assign(now, more, { name }); if (name !== 'ear') { now.loop?.stop(); line.pull() } if (name !== 'check') round.stop(); draw(); if (enters && scrollY > 8) scrollTo({ top: 0, behavior: 'instant' }); else if (panel.getBoundingClientRect().top < -40 || scrollY > innerHeight * 0.5) scrollTo({ top: 0, behavior: calm ? 'auto' : 'smooth' }) }
 
 // ---- the steps, for the browser's back button ----
 const isDone = s => s.name === 'done' && s.evening === now.evening && !s.jar

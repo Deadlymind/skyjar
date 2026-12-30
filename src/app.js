@@ -15,7 +15,7 @@ import { blobOf, card, clip, jarFrom, linkOf, picture } from './share.js'
 import { shelf } from './shelf.js'
 import { hush, piece, playBang, speaker } from './speaker.js'
 import { Steps } from './steps.js'
-import { capital, decimal, format, listOf, locale, say, tested, words } from './words.js'
+import { capital, decimal, format, listOf, locale, say, tested, words, useLanguage } from './words.js'
 import { REAL, small } from './worth.js'
 
 const $ = (q, from = document) => from.querySelector(q)
@@ -91,6 +91,7 @@ function make() {
   panel.parentNode.style.setProperty('--minimum', needed + 'px')
   if (sill) {
     const top = $('h1, h2', panel)
+    sill.rtl = document.documentElement.dir === 'rtl'
     sill.side = !modern && !upright.matches
     const lid = now.name === 'nothing' ? 58 : 0 // an open lid needs room as well
     // Above the lid stands the headline, in a wide window with some air (the still picture is made with the same share).
@@ -114,7 +115,7 @@ function paint(since = null) {
   if (modern) {
     if (landscape.complete && landscape.naturalWidth) g.drawImage(landscape, 0, 0, b.width, b.height * .75)
     drawnWindow(g, b.width, b.height, { x: b.width / 2, top: b.height * .135, burst, tag: burst ? tagOf(burst) : [], open, panorama: true })
-  } else drawnWindow(g, b.width, b.height, { x: upright.matches ? b.width / 2 : b.width * 0.7, top, burst, tag: burst ? tagOf(burst) : [], open })
+  } else drawnWindow(g, b.width, b.height, { x: upright.matches ? b.width / 2 : b.width * (document.documentElement.dir === 'rtl' ? 0.3 : 0.7), top, burst, tag: burst ? tagOf(burst) : [], open })
   if (open < 1) painted = requestAnimationFrame(() => paint(since))
 }
 
@@ -167,10 +168,11 @@ function take(evening, { bursts, noisy } = evening) {
   evening.bursts = bursts; evening.noisy = noisy
   for (const b of bursts) for (const c of [b, ...b.choices ?? []]) if (c.delay != null) c.distance = c.delay * speedOfSound(evening.celsius)
 }
+const spot = b => ({ ...b, name: b.maybe ? say('spotMaybe', { t: decimal(b.time) }) : say('spot', { name: b.own || b.name, t: decimal(b.time), far: b.distance ? say('spotFar', { far: roughly(b.distance) }) : say('unknown') }) })
 function showEvening(evening, { quiet = false, keep = false } = {}) {
   now.evening = evening
   evening.shown = evening.bursts.map((b, i) => dress(b, i, evening)).filter(b => !evening.gone?.has(b.key) && !(b.maybe && evening.decided))
-  line.show({ fresh: !keep, head: null, length: evening.length, wave: evening.wave ?? [], bangs: evening.bangs ?? [], bursts: evening.shown.map(b => ({ ...b, name: b.maybe ? say('spotMaybe', { t: decimal(b.time) }) : say('spot', { name: b.own || b.name, t: decimal(b.time), far: b.distance ? say('spotFar', { far: roughly(b.distance) }) : say('unknown') }) })) }, { quiet })
+  line.show({ fresh: !keep, head: null, length: evening.length, wave: evening.wave ?? [], bangs: evening.bangs ?? [], bursts: evening.shown.map(spot) }, { quiet })
 }
 const tornText = torn => say('torn', { n: Math.max(1, Math.round(torn)) })
 const chosen = () => now.jar ?? now.evening?.shown?.[now.chosen]
@@ -305,7 +307,7 @@ const flatNote = () => flat() ? h('p', { className: 'made fallback' }, say('flat
 const lineBox = $('#line'), lineHome = lineBox.parentNode
 function lineAt(beside) { const show = beside && (upright.matches || low.matches) && (low.matches ? ['reading', 'ear'] : ['check', 'ear']).includes(now.name) && $('.show', panel); if (show) show.append(lineBox); else if (lineBox.parentNode !== lineHome) lineHome.insertBefore(lineBox, $('#tell')); line.back = show ? '#0a1026' : '#121a38' }
 for (const m of [upright, low]) m.addEventListener('change', () => lineAt(true))
-function go(name, more = {}) { const enters = CINEMA.includes(name) && !CINEMA.includes(now.name); now.stopClip?.abort(); line.seek = null; if (!['done', 'kept'].includes(name)) now.fix = false; Object.assign(now, more, { name }); if (name !== 'ear') { now.loop?.stop(); line.pull() } if (name !== 'check') round.stop(); draw(); if (enters && scrollY > 8) scrollTo({ top: 0, behavior: 'instant' }); else if (panel.getBoundingClientRect().top < -40 || scrollY > innerHeight * 0.5) scrollTo({ top: 0, behavior: calm ? 'auto' : 'smooth' }) }
+function go(name, more = {}) { now.rewordRing = null; const enters = CINEMA.includes(name) && !CINEMA.includes(now.name); now.stopClip?.abort(); line.seek = null; if (!['done', 'kept'].includes(name)) now.fix = false; Object.assign(now, more, { name }); if (name !== 'ear') { now.loop?.stop(); line.pull() } if (name !== 'check') round.stop(); draw(); if (enters && scrollY > 8) scrollTo({ top: 0, behavior: 'instant' }); else if (panel.getBoundingClientRect().top < -40 || scrollY > innerHeight * 0.5) scrollTo({ top: 0, behavior: calm ? 'auto' : 'smooth' }) }
 
 // ---- the steps, for the browser's back button ----
 const isDone = s => s.name === 'done' && s.evening === now.evening && !s.jar
@@ -323,6 +325,11 @@ function show(s) {
   const returnTo = now.name === 'kept' && s.name !== 'kept' ? now.jar.id : null
   if (['opening', 'reading', 'tap'].includes(now.name) && now.film) { if (s.evening?.film === now.film) now.film.stop(); else shut() }
   rest()
+  if (new URLSearchParams(location.search).has('lang') || document.documentElement.lang !== 'en') {
+    const url = new URL(location.href)
+    url.searchParams.set('lang', document.documentElement.lang)
+    history.replaceState(history.state, '', url)
+  }
   const { name, evening } = s, same = now.evening === evening && now.jar === s.jar && !!standing && !document.body.hasAttribute('data-cinema')
   Object.assign(now, { evening, chosen: s.chosen, jar: s.jar, kept: s.kept, link: s.link, undo: null })
   if (name === 'example') { if (!same) showExampleJars(); go(name) }
@@ -401,7 +408,7 @@ function change({ kind, name, date }) {
 }
 function drawName(b) {
   const day = date => { const d = new Date(date); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}` }
-  const field = h('input', { type: 'text', maxLength: 40, value: b.own, id: 'jar-name', autocomplete: 'off', enterKeyHint: 'done' }), date = h('input', { type: 'date', id: 'jar-date', min: '2000-01-01', max: day(Date.now() + 864e5), value: b.date ? day(b.date) : '' }), was = date.value, to = now.jar ? 'kept' : 'done'
+  const field = h('input', { type: 'text', maxLength: 40, value: b.own, id: 'jar-name', dir: 'auto', autocomplete: 'off', enterKeyHint: 'done' }), date = h('input', { type: 'date', id: 'jar-date', min: '2000-01-01', max: day(Date.now() + 864e5), value: b.date ? day(b.date) : '' }), was = date.value, to = now.jar ? 'kept' : 'done'
   setTimeout(() => { field.focus({ preventScroll: true }); field.select() })
   return [head(b.own || b.name), h('form', { className: 'form', onsubmit: e => {
     e.preventDefault()
@@ -821,6 +828,15 @@ function drawBurst() {
     steps.back(s => ['check', 'nothing'].includes(s.name) && s.evening === evening)
     showEvening(evening, { keep: true }); startCheck(Math.max(0, evening.shown.findIndex(b => b.at === i)))
   }
+  now.rewordRing = () => {
+    ring.el.setAttribute('aria-label', say('ringLabel'))
+    frame.setAttribute('aria-label', say('tapBurstKey'))
+    title.textContent = say(look ? 'ringHead' : 'tapBurstHead')
+    text.textContent = say(look ? 'ringText' : 'tapBurstText')
+    range.setAttribute('aria-label', say('tapBurstTime'))
+    sign()
+    mark()
+  }
   frame.append(note)
   sign(); line.seek = t => { range.value = t; show() }
   setTimeout(show)
@@ -1041,7 +1057,7 @@ let filming = '' // can this browser make a clip? Asked once, before anybody nee
 canFilm().then(way => { filming = way }, () => 0)
 function drawSend(b) {
   const note = h('p', { className: 'made', role: 'status' }), to = now.jar ? 'kept' : 'done'
-  const act = (key, what, sign) => { const e = button('row-button', say(key), async () => { if (e.disabled) return; note.textContent = ''; e.disabled = true; try { note.textContent = await what(e) ?? '' } catch (error) { if (error.message !== 'stopped') { console.warn(error); note.textContent = say('sendFailed') } } e.disabled = false }, {}, icon(sign)); return e }
+  const act = (key, what, sign) => { const e = button('row-button', say(key), async () => { if (e.disabled) return; note.textContent = ''; e.disabled = true; try { note.textContent = await what(e) ?? '' } catch (error) { if (error.message !== 'stopped') { console.warn(error); note.textContent = say('sendFailed') } } e.disabled = false }, { 'data-message': key }, icon(sign)); return e }
   const hand = async file => { const how = await give(file, {}); return how === 'saved' ? say(file.type.startsWith('video') ? 'sendClipDone' : 'sendSaved') : '' }
   const photo = tall => async () => { await document.fonts.load('500 40px Outfit').catch(() => 0); return hand(new File([await blobOf(await card(b, facts(b), 1080, tall ? 1920 : 1350))], fileName(b) + (tall ? '-tall' : '') + '.jpg', { type: 'image/jpeg' })) }
   let ready = null
@@ -1056,7 +1072,7 @@ function drawSend(b) {
         if (sill) sill.turns = false // all the strength for the clip
         try { ready = await clip(b, { ...facts(b), sound: real, file: fileName(b), signal: stop.signal, onstep: k => { note.textContent = say('sendClipWait', { k: Math.round(100 * k) }) } }) } finally { if (sill) { sill.turns = !CINEMA.includes(now.name); sill.go() } }
         // On a phone the share sheet opens only right after a tap: so the finished clip waits for one.
-        if (shares) { e.lastChild.textContent = say('sendClipGive'); return say('sendClipReady') }
+        if (shares) { e.dataset.message = 'sendClipGive'; e.lastChild.textContent = say('sendClipGive'); return say('sendClipReady') }
         return hand(ready)
       }, 'film') : null),
     note, h('div', { className: 'links' }, link('back', () => go(to))),
@@ -1118,6 +1134,82 @@ async function start() {
   window.ready = true
 }
 start()
-mountFrame(words, { languages: { en: say('english') }, pending: () => !!reel || ['opening', 'reading', 'name'].includes(now.name) || now.changeFailed || now.giftFailed })
+// Change labels without replacing a live video, a ring being adjusted,
+// the sound loop, an unfinished name or a clip being made for sharing.
+function changeLanguage(pack) {
+  const previous = words
+  useLanguage(pack)
+  const { evening, name, jar } = now
+  const relabel = b => {
+    if (b?.names) b.name = nameFor(b.names, b.kind)
+    if (b?.delay != null) b.late = say('seconds', { t: decimal(b.delay) })
+  }
+  for (const step of steps.list) relabel(step?.jar)
+  for (const b of [jar, ...now.undo ?? [], ...evening?.shown ?? []]) relabel(b)
+  const b = chosen()
+  if (evening?.shown?.length) {
+    line.show({ bursts: evening.shown.map(spot) }, { quiet: true })
+    if (line.tool) {
+      line.tool.label = say('earSlider')
+      line.range.setAttribute('aria-label', line.tool.label)
+      line.delay = line.tool.delay
+    }
+  } else {
+    line.data.bursts.forEach(relabel)
+    line.show({})
+  }
+  if (b && standing && !CINEMA.includes(name)) {
+    if (sill?.jars[0]?.flip) sill.jars[0].flip.tag = tagOf(b)
+    sill?.tag(0, ...tagOf(b))
+  }
+  $('#status').textContent = result.textContent = ''
+  if (name === 'ear') $('#tell').textContent = say('earHint')
+  else tell(b)
+  drawShelf()
+  const set = (selector, key) => {
+    const el = $(selector, panel)
+    if (el) el.lastChild.textContent = say(key)
+  }
+  if (name === 'name') {
+    $('h2', panel).textContent = b.own || b.name
+    set('label[for=jar-name]', 'nameLabel')
+    set('label[for=jar-date]', 'dateLabel')
+    set('.made', 'nameHint')
+    set('.main', 'nameKeep')
+    set('.second', 'back')
+  } else if (name === 'burst') {
+    now.rewordRing()
+    set('.main', 'ringKeep')
+    set('.second', 'back')
+    set('.over', 'tapBurstWait')
+  } else if (name === 'ear') {
+    set('h2', 'earHead')
+    set('.lead', now.ear.second ? 'earSecond' : now.ear.sure ? 'earSure' : evening.noisy ? 'earNoisy' : 'earText')
+    set('#ear-wait', 'earWait')
+    set('#fits', 'earFits')
+    set('.second', 'earNext')
+    set('.links .link', 'earNone')
+    earFar()
+  } else if (name === 'reading' || name === 'opening') {
+    const title = $('h2', panel)
+    title.textContent = say(['hearing','measuring','opening'].find(key => previous[key] === title.textContent) || 'reading')
+    $('#how-far').textContent = ''
+    set('#deaf', now.film?.deaf ? now.film.deaf === 'silent' ? 'readingSilent' : 'readingStrange' : 'readingTap')
+    set('#stop', 'stop')
+  } else if (name === 'send') {
+    set('h2', 'sendHead')
+    set('.lead', 'sendText')
+    set('.links .link', 'back')
+    for (const btn of panel.querySelectorAll('.row-button')) {
+      btn.lastChild.textContent = say(btn.dataset.message)
+    }
+    $('[role=status]', panel).textContent = ''
+  } else draw({ focus:false })
+  make()
+  caption()
+  return words
+}
+
+mountFrame(words, { changeLanguage, pending: () => !!reel || ['opening', 'reading', 'name'].includes(now.name) || now.changeFailed || now.giftFailed })
 addEventListener('online', () => prepare().catch(() => 0))
 window.skyjar = { now, line, steps, choose, openFile, tested, get sill() { return sill } }

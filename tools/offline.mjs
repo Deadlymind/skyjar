@@ -8,7 +8,7 @@ import { fileURLToPath } from "node:url";
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 // These stay out: what only builders need, and pictures that only other websites show.
-const skip = new Set(["tools", "test", "node_modules", "README.md", "sw.js", "share.jpg", "site", "site.tar.gz", "site.sha256"]);
+const skip = new Set(["tools", "test", "node_modules", "README.md", "sw.js", "share.jpg", "social", "site", "checks", "site.tar.gz", "site.sha256"]);
 const files = [];
 (function walk(folder) {
   for (const name of readdirSync(path.join(root, folder)).sort()) {
@@ -25,7 +25,7 @@ for (const file of files) {
   const text = /\.(?:m?js|css|json|svg|webmanifest|html)$/.test(file)
   hash.update(file).update(text ? data.toString('utf8').replaceAll('\r\n', '\n') : data)
 }
-const list = files.filter(file => !/(^|\/)index\.html$|(^|\/)404\.html$/.test(file)).map(file => '/' + file)
+const list = files.filter(file => !file.startsWith('locales/') && !/(^|\/)index\.html$|(^|\/)404\.html$/.test(file)).map(file => '/' + file)
 const page = path.join(root, 'sw.js'), old = readFileSync(page, 'utf8').replaceAll('\r\n', '\n')
 const body = old.slice(old.indexOf("// 'cacheName'"))
 const version = hash.update(body).digest("hex").slice(0, 10)

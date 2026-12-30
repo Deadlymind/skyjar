@@ -10,3 +10,4 @@ site.sha256
 node_modules/
 
 .cache
+checks/

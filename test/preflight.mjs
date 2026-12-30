@@ -8,7 +8,7 @@ const localPort=Number(process.argv[2])
 const host='skyjar.deadlymind.com'
 const origin=localPort?'http://127.0.0.1:'+localPort:'https://'+host
 const options=localPort?{}:{hostname:'127.0.0.1',servername:host,headers:{Host:host},rejectUnauthorized:false}
-const read=file=>readFileSync(new URL('../'+file,import.meta.url))
+const read=file=>readFileSync(new URL((localPort?'../':'../site/')+file,import.meta.url))
 const files=JSON.parse(read('sw.js').toString().match(/^const files=(.+);$/m)[1])
 const routes=new Map([
   ['/','index.html'],['/?look=new','_new/index.html'],

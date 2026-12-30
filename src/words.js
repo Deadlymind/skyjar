@@ -1,5 +1,5 @@
-// Every word that a visitor can see stands here, so that other languages can follow.
-const en = {
+// The English table lives in the shell. Each other language loads from its own file in locales/.
+export const english = {
   description: 'Open a firework film and match the flash to the bang. Estimate the distance and keep each burst in a glass jar. Free and private.',
   preview: 'The app listens how late the bang comes and tells you how far away each burst was.',
   manifest: 'Film a firework, keep it in a jar. Match light and sound to estimate the distance.',
@@ -297,33 +297,37 @@ function mark(value) {
   if (Array.isArray(value)) return value.map(mark)
   return Object.fromEntries(Object.entries(value).map(([key, text]) => [key, mark(text)]))
 }
-export const words = marked ? mark(en) : en
-export const locale = 'en-GB'
-const numbers = new Intl.NumberFormat(locale)
-const oneDecimal = new Intl.NumberFormat(locale, { minimumFractionDigits: 1, maximumFractionDigits: 1 })
-const plural = new Intl.PluralRules(locale)
-const units = new Intl.ListFormat(locale, { type: 'unit', style: 'short' })
+import { translatePage } from './page.mjs'
+export const languages = 'en fr ar tr es de it pt nl pl ru uk hi bn id vi ja ko zh ur'.split(' ')
+export const base = { lang:'en', words:english }
+export let words, locale, lang
+let numbers, oneDecimal, plural, units, forms
+export function useLanguage(pack = base) {
+  lang = pack.lang
+  locale = lang === 'en' ? 'en-GB' : lang
+  words = marked ? mark(pack.words) : pack.words
+  forms = marked ? mark(pack.forms || {}) : pack.forms
+  numbers = new Intl.NumberFormat(locale)
+  oneDecimal = new Intl.NumberFormat(locale, { minimumFractionDigits: 1, maximumFractionDigits: 1 })
+  plural = new Intl.PluralRules(locale)
+  units = new Intl.ListFormat(locale, { type: 'unit', style: 'short' })
+  if (typeof document !== 'undefined') {
+    if (marked) document.documentElement.dataset.marked = ''
+    translatePage({lang,words,languages,tested})
+  }
+}
 export const decimal = n => oneDecimal.format(n)
 export const format = n => numbers.format(n === 0 ? 0 : n)
 export const listOf = items => units.format(items.filter(Boolean))
 export function say(key, values = {}) {
   let text = key.split('.').reduce((o, k) => o?.[k], words) ?? key
-  if (text && typeof text === 'object' && 'other' in text && typeof text.other === 'string' && 'one' in text) text = text[plural.select(values.n)] ?? text.other
+  if (text && typeof text === 'object' && typeof text.other === 'string' && 'one' in text) {
+    // The singular can contain a literal 1. A count such as 21 or 0 may also
+    // have grammatical category "one", while still needing its own numeral.
+    text = values.n === 1 ? text.one : forms?.[key+'.other']?.[plural.select(values.n)] ?? text.other
+  }
   return typeof text === 'string' ? text.replace(/\{(\w+)\}/g, (all, k) => typeof values[k] === 'number' ? format(values[k]) : values[k] ?? all) : text
 }
 export const capital = text => text.charAt(0).toLocaleUpperCase(locale) + text.slice(1)
-
-if (marked) {
-  document.documentElement.dataset.marked = ''
-  for (const el of document.querySelectorAll('[data-zoom]')) el.textContent = say('magnification', { value: Number(el.dataset.zoom) })
-  for (const el of document.querySelectorAll('[data-say]')) el.textContent = say(el.dataset.say)
-  for (const el of document.querySelectorAll('[data-say-label]')) el.setAttribute('aria-label', say(el.dataset.sayLabel))
-  for (const el of document.querySelectorAll('[data-content]')) el.content = say(el.dataset.content)
-  for (const [i, el] of [...document.querySelectorAll('.tips li')].entries()) {
-    el.querySelector('h3').textContent = words.how[i][0]
-    el.querySelector('p').textContent = words.how[i][1]
-  }
-  document.querySelectorAll('#can p').forEach((el, i) => { el.textContent = words.can[i] })
-  if (document.querySelector('#tested')) document.querySelector('#tested').textContent = say('test', tested)
-  document.body.dataset.dropText = say('drop')
-}
+useLanguage(typeof window === 'undefined' ? base : (await window.loadoutWords) || base)
+if (typeof window !== 'undefined') window.loadoutShow?.()

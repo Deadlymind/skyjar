@@ -30,7 +30,12 @@ function save(name, fresh) {
 }
 
 for (const name of ['index.html', '404.html', '_new/index.html', '_new/404.html']) {
+  const early = '<script data-early>\n'+input("tools/language-start.js").trimEnd()+'\n</script>\n'
   const fresh = input(name)
+  .replace(/<script data-early>[\s\S]*?<\/script>\n/, "")
+  .replace(/(<meta name="viewport".*?>\n)/, s => s+early)
+  .replace(/<link rel="stylesheet" href="\/styles\/locale.css">\n/, "")
+  .replace("</head>", '<link rel="stylesheet" href="/styles/locale.css">\n</head>')
   .replace(/( data-content="([\w.]+)") content="[^"]*"/g, (_, mark, key) => mark + ' content="' + word(key) + '"')
   .replace(/(<(\w+)\b[^>]*\sdata-say="([\w.]+)"[^>]*>)[^<]*(<\/\2>)/g, (_, open, tag, key, close) => open + word(key) + close)
   .replace(/( data-say-label="([\w.]+)")( aria-label="[^"]*")?/g, (_, mark, key) => `${mark} aria-label="${word(key)}"`)

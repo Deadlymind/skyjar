@@ -251,10 +251,12 @@ export class Line {
     if (c && late && (tool || (c.delay != null && now > (this.grown.get(c.key ?? this.chosen) ?? 0) + 400))) {
       const [x, y] = this.spot(c), ex = this.x(c.time + (tool ? tool.delay : c.delay)), px = (x + ex) / 2, py = (y + floor - 30) / 2 + 10
       g.font = `500 ${tool ? 20 : 17}px Outfit, sans-serif`
-      const long = g.measureText(late).width, right = px + 24 + long < w
+      const long = g.measureText(late).width, right = px < w / 2
+      const room = Math.max(20, (right ? w - px : px) - 22)
+      if (long > room) g.font = '500 ' + Math.max(12, Math.floor((tool ? 20 : 17) * room / long)) + 'px Outfit, sans-serif'
       g.textAlign = right ? 'left' : 'right'
       g.lineWidth = 7; g.lineJoin = 'round'; g.strokeStyle = this.back ?? '#121a38'
-      g.strokeText(late, px + (right ? 14 : -14), py); g.fillStyle = '#f2f4ff'; g.fillText(late, px + (right ? 14 : -14), py)
+      g.strokeText(late, px + (right ? 14 : -14), py, room); g.fillStyle = '#f2f4ff'; g.fillText(late, px + (right ? 14 : -14), py, room)
     }
 
     // The knob at the end of the thread.

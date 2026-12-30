@@ -39,14 +39,16 @@ export function picture(Sill, b, { name, far, tag }, w = 1080, h = 1350, moment 
   return c
 }
 function words(g, w, h, { name, far }) {
-  const pad = w * 0.074, fit = (text, size, weight, y, ink) => { let s = size; do { g.font = `${weight} ${s}px Outfit, sans-serif`; s -= 2 } while (g.measureText(text).width > w - 2 * pad && s > 26); g.fillStyle = ink; g.fillText(text, pad, y, w - 2 * pad); return s }
-  g.textAlign = 'left'; g.textBaseline = 'alphabetic'
+  const rtl = document.documentElement.dir === 'rtl'
+  g.direction = rtl ? 'rtl' : 'ltr'
+  const pad = w * 0.074, x = rtl ? w - pad : pad, fit = (text, size, weight, y, ink) => { let s = size; do { g.font = `${weight} ${s}px Outfit, sans-serif`; s -= 2 } while (g.measureText(text).width > w - 2 * pad && s > 26); g.fillStyle = ink; g.fillText(text, x, y, w - 2 * pad); return s }
+  g.textAlign = rtl ? 'right' : 'left'; g.textBaseline = 'alphabetic'
   const y = h / w > 1.5 ? h * 0.115 : h * 0.105, s = fit(name, 92, 500, y, '#f2f4ff')
   // What it was: in one line, or in two when that would become small.
   g.font = '400 40px Outfit, sans-serif'
   const parts = far.split(', '), rows = parts.length > 1 && g.measureText(far).width > w - 2 * pad ? [parts.slice(0, -1).join(', '), parts.at(-1)] : [far], size = rows.length > 1 ? 40 : 46
   if (far) rows.forEach((row, i) => fit(row, size, 400, y + s * 0.62 + 26 + i * size * 1.3, '#d5dcf7'))
-  g.font = '400 34px Outfit, sans-serif'; g.fillStyle = '#c3cbec'; g.fillText(say('cardFoot'), pad, h - pad * 0.72)
+  g.font = '400 34px Outfit, sans-serif'; g.fillStyle = '#c3cbec'; g.direction = 'ltr'; g.fillText(say('cardFoot'), x, h - pad * 0.72)
 }
 export const blobOf = (c, type = 'image/jpeg', quality = 0.9) => new Promise((done, fail) => c.toBlob(b => b ? done(b) : fail(new Error('no picture')), type, quality))
 

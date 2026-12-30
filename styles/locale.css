@@ -1,0 +1,92 @@
+/* Set in the head before the first English node can paint. */
+html[data-arriving] body {visibility:hidden}
+html:lang(ar) :is(body,button,input,select,textarea,dialog,h1,h2,h3,p) {
+ font-family:'Noto Sans Arabic','Geeza Pro',Tahoma,Arial,sans-serif;
+ letter-spacing:normal;
+}
+html:lang(ur) :is(body,button,input,select,textarea,dialog,h1,h2,h3,p) {
+ font-family:'Noto Naskh Arabic','Noto Sans Arabic','Urdu Typesetting','Geeza Pro',Tahoma,Arial,sans-serif;
+ letter-spacing:normal;
+}
+html:lang(hi) :is(body,button,input,select,textarea,dialog,h1,h2,h3,p) {
+ font-family:'Nirmala UI','Kohinoor Devanagari','Noto Sans Devanagari',Mangal,sans-serif;
+ letter-spacing:normal;
+}
+html:lang(bn) :is(body,button,input,select,textarea,dialog,h1,h2,h3,p) {
+ font-family:'Nirmala UI','Kohinoor Bangla','Noto Sans Bengali',Vrinda,sans-serif;
+ letter-spacing:normal;
+}
+html:lang(ja) :is(body,button,input,select,textarea,dialog,h1,h2,h3,p) {
+ font-family:'Hiragino Sans','Yu Gothic UI',Meiryo,'Noto Sans JP',system-ui,sans-serif;
+ letter-spacing:normal;
+ line-break:strict;
+}
+html:lang(ko) :is(body,button,input,select,textarea,dialog,h1,h2,h3,p) {
+ font-family:'Apple SD Gothic Neo','Malgun Gothic','Noto Sans KR',system-ui,sans-serif;
+ word-break:keep-all;
+}
+html:lang(zh) :is(body,button,input,select,textarea,dialog,h1,h2,h3,p) {
+ font-family:'PingFang SC','Microsoft YaHei','Noto Sans SC',system-ui,sans-serif;
+}
+html[dir=rtl] :is(canvas, video, code, pre, input[type=number], input[type=range], input[type=time], input[type=date], [data-map], [data-numeric]) {
+ direction:ltr;
+ unicode-bidi:isolate;
+}
+html[dir=rtl] :is(button,summary) {letter-spacing:normal}
+[data-language] option {background:Canvas;color:CanvasText;font:normal 16px/1.45 system-ui,sans-serif}
+
+/* The drawings and the film use physical coordinates. Mirror the room,
+   not the pixels, the slider direction or the clock on the timeline. */
+html[dir=rtl] :is(#line, .stage, .scrub, .choice, .cold, .far, .drawing) { direction:ltr; unicode-bidi:isolate; }
+html[dir=rtl] :is(.row-button,.link) { text-align:start; }
+html[dir=rtl] #exhibit figcaption svg { transform:scaleX(-1); }
+html[dir=rtl] .pane .title { padding-right:0; padding-inline-end:18px; }
+html[dir=rtl] .pane .look canvas { border-radius:12px; }
+html[dir=rtl] .steps li { padding:0.3em 0.35em 0.3em 0; }
+html[dir=rtl] :is(.scrub,.stage) .over { direction:rtl; }
+html[dir=rtl] :is(body,button,input,textarea,select,h1,h2,h3,p) { letter-spacing:normal; }
+html[dir=rtl]:not([data-look]) .still img { transform:scaleX(-1); }
+@media (min-aspect-ratio:119/100) and (min-width:761px), (min-aspect-ratio:4/3) {
+ html[dir=rtl]:not([data-look]) body:not([data-cinema]) #words { margin-inline:var(--page) 0; }
+}
+@media (max-width:760px) and (max-aspect-ratio:4/3), (max-aspect-ratio:118/100) {
+ html[dir=rtl] #exhibit figcaption { left:auto; right:50%; transform:translateX(50%); }
+}
+html:not(:lang(en)) body:not([data-cinema]) #words > h1 { font-size:clamp(2.1rem,4.45vw,4.9rem); line-height:1.1; }
+html:not(:lang(en))[data-look] body:not([data-cinema]) #words > h1 { font-size:clamp(2.3rem,5.7vw,6rem); max-width:none; }
+html:not(:lang(en)) :is(.side,.under,.links,.go,.row-button,.rows,.form,footer a) { min-width:0; max-width:100%; }
+html:not(:lang(en)) :is(.go, .row-button, .link, .main, .second) { text-wrap:balance; line-height:1.35; }
+html:not(:lang(en)) :is(.row-button,.main,.second) { padding-block:8px; }
+html:not(:lang(en)) .under #which { line-height:1.4; }
+html:not(:lang(en)) :is(.side,.links,.under,.small,.steps,.row-button,.link,.main,.second,h1,h2,h3) { overflow-wrap:normal; hyphens:auto; }
+html:not(:lang(en)) :is(.side,.rows,.form,.small > div) { grid-template-columns:minmax(0,1fr); }
+html:not(:lang(en)) :is(.form input,.stage) { min-width:0; }
+html:not(:lang(en)) #words > :is(h1,h2) { text-wrap:balance; }
+html:is(:lang(bn),:lang(hi),:lang(ur),:lang(ar)) body :is(h1,h2,h3,#words h1,#words h2,.small h2) { line-height:1.38; letter-spacing:normal; }
+html:is(:lang(bn),:lang(hi),:lang(ur),:lang(ar)) body:not([data-cinema]) #words > h1 { line-height:1.35; }
+html:is(:lang(bn),:lang(hi),:lang(ur),:lang(ar)) :is(.link,.main,.second,.lead,.made,.row-button,.title,#caption) { line-height:1.65; }
+html:not(:lang(en)) body:not([data-state]) { min-width:0; box-sizing:border-box; }
+@media (max-width:760px) and (max-aspect-ratio:4/3), (max-aspect-ratio:118/100) {
+ html:not(:lang(en)) body:not([data-cinema]) #words > h1 { font-size:clamp(1.45rem,7.6vw,3.8rem); }
+ html:not(:lang(en))[data-look] body:not([data-cinema]) #words > h1 { font-size:clamp(1.6rem,8.5vw,3.8rem); }
+ html:not(:lang(en)) body:not([data-cinema]) #words > h2 { font-size:clamp(1.45rem,7.6vw,3.4rem); }
+ html:not(:lang(en)) body[data-cinema] .side h2 { font-size:clamp(1.38rem,6.2vw,2.45rem); }
+ html:not(:lang(en)) #words h2 { overflow-wrap:anywhere; }
+ html:not(:lang(en)) .tips li div:last-child { flex:1 1 165px; }
+ html:not(:lang(en)) .small h2 { font-size:clamp(1.32rem,6vw,1.9rem); }
+}
+@media (max-height:560px) and (min-aspect-ratio:4/3) {
+ html:not(:lang(en)) body:not([data-cinema]) #words > h1 { font-size:clamp(1.32rem,3.8vw,2.3rem); }
+ html:not(:lang(en)) .row-button { padding-block:6px; }
+}
+
+@media (max-width:357px) {
+ .kinds { gap:4px; }
+ .kinds canvas { width:48px; height:48px; }
+ html:not(:lang(en)) .main, html:not(:lang(en)) .second { font-size:.94rem; }
+ html:not(:lang(en)) .tips li div:last-child { flex-basis:100%; }
+}
+@media (max-height:670px) and (max-aspect-ratio:4/3) {
+ html:not(:lang(en)):not([data-look]) body[data-state=example] #words > .lead { order:1; }
+ html:not(:lang(en)):not([data-look]) body[data-state=example] #words > .made { order:2; }
+}

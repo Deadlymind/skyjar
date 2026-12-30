@@ -12,7 +12,7 @@ Everything happens in your browser. The film is never sent to anybody. The shelf
 
 Classic opens first. Choose **New design** for one jar against an alpine sky. Browse the bursts with the arrows under it. In that design you can switch between light and dark colours. Both designs share the same film reader, shelf and exports. Changing design with a film open leaves it in its tab. A shared link opens the sender’s design for this visit.
 
-The switch stores a design cookie across Loadout apps for a year. Switching back clears it. After the first full visit, both designs work offline. The language menu currently contains English only.
+The switch stores a design cookie across Loadout apps for a year. Switching back clears it. After the first full visit, both designs work offline. Use the globe to choose one of 20 languages. Changing languages keeps the open film, the selected burst, sound timing, any unfinished name and the date. A link to a jar lets its recipient use their own language. After a successful visit the selected language and English are available offline.
 
 ## Keeping jars
 
@@ -93,7 +93,9 @@ The read-only workflow on `next` runs the finder tests and Playwright in Chromiu
 
 `node test/shelf.mjs` checks shelf recovery, failed saves, two tabs, backup import and the numbers in shared links.
 
-`node test/all.mjs` runs all tests in about a minute. Each measurement has a control, for example a finder that calls everything a burst: it has to fail.
+`node test/locale.mjs` compares the 20 word tables and checks counted phrases, placeholders and share pictures. On GitHub, `node tools/pages.mjs` writes the translated previews and manifests to `site/`. The browser tests use that folder through Caddy and read the published HTML as a document.
+
+`node test/all.mjs` runs the detector and page tests in about a minute. Each measurement has a control, for example a finder that calls everything a burst: it has to fail.
 
 `node test/all.mjs 700001 20` runs 20 other evenings and only shows the numbers.
 

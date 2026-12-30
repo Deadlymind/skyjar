@@ -30,10 +30,16 @@ export function shareURL(hash=location.hash) {
   url.hash=hash;
   return url.href;
 }
-export function mountFrame(w,{languages={en:'English'},pending=()=>false}={}) {
+export function mountFrame(w,{languages={"en":"English","fr":"Français","ar":"العربية","tr":"Türkçe","es":"Español","de":"Deutsch","it":"Italiano","pt":"Português","nl":"Nederlands","pl":"Polski","ru":"Русский","uk":"Українська","hi":"हिन्दी","bn":"বাংলা","id":"Bahasa Indonesia","vi":"Tiếng Việt","ja":"日本語","ko":"한국어","zh":"简体中文","ur":"اردو"},pending=()=>false,changeLanguage}={}) {
   const switcher=document.querySelector('[data-switch]');
   const language=document.querySelector('[data-language]');
   const theme=document.querySelector('[data-theme-toggle]');
+  let tell=()=>{}, sequence=0;
+  function labels(){
+    if(switcher)switcher.title=switcher.ariaLabel=modern?w.classicDesign:w.newDesign;
+    if(language)language.ariaLabel=language.title=w.language;
+    if(theme)theme.title=theme.ariaLabel=document.documentElement.dataset.theme==='dark'?w.dayMode:w.nightMode;
+  }
   if(switcher){
     const prepare=()=>{
       const url=new URL(location.href);
@@ -48,19 +54,34 @@ export function mountFrame(w,{languages={en:'English'},pending=()=>false}={}) {
     switcher.addEventListener('click',prepare);
   }
   if(language){
+    language.replaceChildren();
     language.ariaLabel=w.language;
     language.title=w.language;
     for(const [id,name] of Object.entries(languages)){
-      const option=new Option(name,id);
+      const option=new Option(id==='en'?w.english:name,id);
       option.lang=id; option.dir='auto'; language.add(option);
     }
     language.value=document.documentElement.lang;
-    language.onchange=()=>{
-      const url=new URL(location.href);
-      url.searchParams.set('lang',language.value);
-      try{localStorage.setItem('loadout.language',language.value);}catch{}
-      if(pending()) window.open(url.href,'_blank','noopener');
-      else location.replace(url.href);
+    language.onchange=async()=>{
+      const code=language.value, mine=++sequence;
+      try{
+        const pack=code==='en'?undefined:await fetch('/locales/'+code+'.json',{credentials:'omit',signal:AbortSignal.timeout(5000)}).then(r=>{
+          if(!r.ok)throw Error('Language '+r.status);
+          return r.json();
+        });
+        if(mine!==sequence)return;
+        if(code!=='en'&&(pack.lang!==code||!pack.words))throw Error('Language mismatch');
+        w=changeLanguage(pack);
+        const url=new URL(location.href);
+        url.searchParams.set('lang',code);
+        history.replaceState(history.state,'',url);
+        try{localStorage.setItem('loadout.language',code);}catch{}
+        labels();
+        tell();
+      }catch(error){
+        if(mine===sequence)language.value=document.documentElement.lang;
+        console.warn('SkyJar language',error);
+      }
     };
   }
   if(theme){
@@ -84,7 +105,7 @@ export function mountFrame(w,{languages={en:'English'},pending=()=>false}={}) {
   }
   try { if('serviceWorker' in navigator) {
     const sw=navigator.serviceWorker;
-    const tell=()=>sw.controller?.postMessage({type:'page',look,lang:document.documentElement.lang});
+    tell=()=>sw.controller?.postMessage({type:'page',look,lang:document.documentElement.lang});
     let controlled=!!sw.controller;
     sw.addEventListener('controllerchange',()=>{
       if(controlled && !pending())location.reload();

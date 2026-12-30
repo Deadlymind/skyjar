@@ -1,6 +1,6 @@
 const prefix='skyjar-';
-const cacheName=prefix+'27c73f8b17';
-const files=["/app.webmanifest","/example.json","/example.mp4","/fonts/dm-serif-display.woff2","/fonts/outfit.woff2","/fonts/sora.woff2","/icon-180.png","/icon-192.png","/icon-512.png","/icon.svg","/pictures/ridge.svg","/pictures/sill-low.webp","/pictures/sill-phone.webp","/pictures/sill-square.webp","/pictures/sill-wide.webp","/pictures/skyjar.webp","/src/app.js","/src/arrive.js","/src/bang.js","/src/box.js","/src/burst.js","/src/clearest.js","/src/clip.js","/src/ear.js","/src/film.js","/src/finder.js","/src/flower.js","/src/frame.mjs","/src/heights.js","/src/kinds.js","/src/line.js","/src/link.js","/src/look.js","/src/metres.js","/src/reader.js","/src/ring.js","/src/round.js","/src/shape.js","/src/share.js","/src/shelf.js","/src/sill.js","/src/sound.js","/src/speaker.js","/src/steady.js","/src/steps.js","/src/take.js","/src/tapped.js","/src/taught.js","/src/why.js","/src/words.js","/src/worker.js","/src/worth.js","/styles/main.css","/styles/new.css","/vendor/three.core.js","/vendor/three.module.min.js"];
+const cacheName=prefix+'c357a2ac7a';
+const files=["/app.webmanifest","/example.json","/example.mp4","/fonts/dm-serif-display.woff2","/fonts/outfit.woff2","/fonts/sora.woff2","/icon-180.png","/icon-192.png","/icon-512.png","/icon.svg","/pictures/ridge.svg","/pictures/sill-low-plain.webp","/pictures/sill-low.webp","/pictures/sill-phone-plain.webp","/pictures/sill-phone.webp","/pictures/sill-square-plain.webp","/pictures/sill-square.webp","/pictures/sill-wide-plain.webp","/pictures/sill-wide.webp","/pictures/skyjar-plain.webp","/pictures/skyjar.webp","/src/app.js","/src/arrive.js","/src/bang.js","/src/box.js","/src/burst.js","/src/clearest.js","/src/clip.js","/src/ear.js","/src/film.js","/src/finder.js","/src/flower.js","/src/frame.mjs","/src/heights.js","/src/kinds.js","/src/line.js","/src/link.js","/src/look.js","/src/metres.js","/src/page.mjs","/src/reader.js","/src/ring.js","/src/round.js","/src/shape.js","/src/share.js","/src/shelf.js","/src/sill.js","/src/sound.js","/src/speaker.js","/src/steady.js","/src/steps.js","/src/take.js","/src/tapped.js","/src/taught.js","/src/why.js","/src/words.js","/src/worker.js","/src/worth.js","/styles/locale.css","/styles/main.css","/styles/new.css","/vendor/three.core.js","/vendor/three.module.min.js"];
 // 'cacheName', 'prefix' and 'files' are defined in sw.js. Cache one
 // complete shell before activation, never use cookies to populate it.
 const preference='/__last-view';
@@ -86,6 +86,36 @@ async function navigate(request,url,cache) {
     return found?response:new Response(response.body,{status:404,headers:response.headers});
   }
 }
+// English is already in the app shell.
+const translated = /^\/locales\/(?:fr|ar|tr|es|de|it|pt|nl|pl|ru|uk|hi|bn|id|vi|ja|ko|zh|ur)\.json$/;
+const tables = new Map();
+async function loadTable(path, cache) {
+  const request = plain(path);
+  const hit = await cache.match(request, {ignoreVary:true});
+  if (hit) return hit;
+  if (!tables.has(path)) {
+    const task = (async () => {
+      const response = await fetch(request);
+      if (response.ok) {
+        const pack = await response.clone().json();
+        if (!pack.words || path !== '/locales/' + pack.lang + '.json') throw Error('Language mismatch');
+        await cache.put(request,response.clone());
+      }
+      return response;
+    })().finally(()=>tables.delete(path));
+    tables.set(path,task);
+  }
+  return (await tables.get(path)).clone();
+}
+self.addEventListener('message', event => {
+  const data=event.data;
+  if (data?.type !== 'page' || !['classic','new'].includes(data.look)) return;
+  const path='/locales/' + data.lang + '.json';
+  if (!translated.test(path)) return;
+  // On the first visit, the language may have arrived before the worker was installed.
+  event.waitUntil(caches.open(cacheName).then(cache=>loadTable(path,cache)).catch(()=>{}));
+});
+
 self.addEventListener('fetch',event=>{
   const request=event.request;
   const url=new URL(request.url);
@@ -93,6 +123,20 @@ self.addEventListener('fetch',event=>{
   event.respondWith((async()=>{
     const cache=await caches.open(cacheName);
     if(request.mode==='navigate')return navigate(request,url,cache);
+    if(translated.test(url.pathname))return loadTable(url.pathname,cache);
+    if(url.pathname==='/app.webmanifest'){
+      const lang=url.searchParams.get('lang'), path='/locales/'+lang+'.json';
+      const manifest=await cache.match(url.pathname,{ignoreVary:true});
+      if(manifest&&translated.test(path)){
+        try{
+          const pack=await (await loadTable(path,cache)).json();
+          const data=await manifest.clone().json();
+          return Response.json({...data,lang,dir:['ar','ur'].includes(lang)?'rtl':'ltr',
+            description:pack.words.manifest,start_url:'./?lang='+lang},
+            {headers:{'Content-Type':'application/manifest+json'}});
+        }catch{return manifest;}
+      }
+    }
     const hit=await cache.match(url.pathname,{ignoreVary:true});
     return hit||fetch(request);
   })());

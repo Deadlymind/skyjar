@@ -1,5 +1,5 @@
 # Checks the app on every push to main and publishes its files as the "live"
-# release of this repository. There is nothing to build. The server behind
+# release of this repository. Chromium writes the localized pages. The server behind
 # SITE_URL fetches that release by itself, so this workflow holds no secret
 # and signs in nowhere.
 name: Publish
@@ -37,17 +37,19 @@ jobs:
           done
 
       - name: Run the tests
-        run: node test/all.mjs
+        run: |
+          node test/all.mjs
+          node test/locale.mjs
+          node test/shelf.mjs
 
       - name: The list for offline use is right
         run: node tools/offline.mjs --check
 
       - name: Pack the app
         run: |
-          mkdir site
-          for name in *; do
-            case "$name" in site|test|tools|README.md) ;; *) cp -r "$name" site ;; esac
-          done
+          npm install --no-save --no-package-lock playwright@1.66.1
+          npx playwright install --with-deps chromium
+          node tools/pages.mjs
           tar -czf site.tar.gz -C site $(ls site)
           sha256sum site.tar.gz | cut -d' ' -f1 > site.sha256
 

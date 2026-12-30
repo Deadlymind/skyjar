@@ -153,7 +153,7 @@ function tipsOf({ far, ray }, f, unit) {
 
 function size(look) {
   const { unit, end } = look, views = look.views.filter(v => v.age > 0.1 && v.age < end + 0.05)
-  if (views.length < 3) return { points: 0 }
+  if (views.length < 3) return {}
   // How far is the outermost star on every way, and how much is this worth?
   const far = views.map(v => {
     const live = discs(look, v.time), own = []
@@ -224,7 +224,7 @@ function size(look) {
   const trust = aside === aside ? cut((worst - 0.2) / 0.4, 0, 1) : 0
   return {
     ball, aside, mix: trust ? Math.exp(trust * Math.log(aside) + (1 - trust) * Math.log(ball)) : ball, // half widths at the end
-    size: best.ball, tau: best.tau, fit: best.fit, points: pair ? pair.points : 0,
+    size: best.ball, tau: best.tau, fit: best.fit,
   }
 }
 

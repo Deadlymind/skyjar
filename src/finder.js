@@ -14,8 +14,9 @@
 //   radius, radiusSure      half its width in pixels while it burned; below 0.5 say "about"
 //   curve, burn             [[seconds, pixels]]: how it opened; and how long it burned
 //   delay, distance         seconds and metres; null is "not sure"
-//   distanceSure, from      `from` is "bang" for its own bang, "place" when only the bangs of the
-//                           others are known: it flew from the same place, so say "about"
+//   distanceSure, from      `from` is "bang" for its own bang (below 0.85 say "maybe"), "place" when
+//                           only the bangs of the others are known: it flew from there too, so
+//                           say "about"
 // }
 // metres() in metres.js turns distance, place and radius into height and width.
 

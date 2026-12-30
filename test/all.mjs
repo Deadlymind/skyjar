@@ -7,13 +7,14 @@
 // node test/all.mjs 700001 20    runs 20 other evenings from seed 700001 and only shows the numbers.
 
 import { availableParallelism } from 'node:os'
-import { isMainThread, parentPort, Worker, workerData } from 'node:worker_threads'
+import { isMainThread, parentPort, Worker } from 'node:worker_threads'
 import { makeEvening } from './evening.mjs'
-import { focalIn, report, runEvening, score } from './score.mjs'
+import { focalIn, pairUp, report, runEvening, score } from './score.mjs'
+import { watchShow } from '../src/finder.js'
 import { metres, speedOfSound } from '../src/metres.js'
 
 if (!isMainThread) {
-  parentPort.on('message', job => parentPort.postMessage({ job, result: runEvening(job.seed, job.wish) }))
+  parentPort.on('message', ({ i, seed, wish }) => parentPort.postMessage({ i, result: runEvening(seed, wish) }))
 } else {
   const started = performance.now()
   const [from, count] = process.argv.slice(2).map(Number)
@@ -24,21 +25,23 @@ if (!isMainThread) {
   console.log(`\n${((performance.now() - started) / 1000).toFixed(0)} seconds`)
 }
 
+// Up to eight evenings at the same time, each on its own thread.
 function runAll(jobs) {
   return new Promise((done, fail) => {
-    const out = [], open = [...jobs], size = Math.min(6, Math.max(1, availableParallelism() >> 1), jobs.length)
-    for (let i = 0; i < size; i++) {
-      const worker = new Worker(new URL(import.meta.url), { workerData })
-      worker.on('error', fail)
-      worker.on('message', ({ job, result }) => {
-        out[jobs.indexOf(jobs.find(j => j.seed === job.seed && JSON.stringify(j.wish) === JSON.stringify(job.wish)))] = result
-        next()
-      })
+    const out = [], threads = Math.min(8, Math.max(1, availableParallelism() >> 1), jobs.length)
+    let given = 0, back = 0
+    for (let n = 0; n < threads; n++) {
+      const worker = new Worker(new URL(import.meta.url))
       const next = () => {
-        const job = open.shift()
-        if (job) worker.postMessage(job)
-        else { worker.terminate(); if (out.filter(Boolean).length === jobs.length) done(out) }
+        if (given < jobs.length) worker.postMessage({ i: given, ...jobs[given++] })
+        else worker.terminate()
       }
+      worker.on('error', fail)
+      worker.on('message', ({ i, result }) => {
+        out[i] = result
+        next()
+        if (++back === jobs.length) done(out)
+      })
       next()
     }
   })
@@ -75,6 +78,12 @@ async function test() {
   const plain = evenings[17], rgba = runEvening(18, {}, { change: withAlpha }), grey = runEvening(18, {}, { change: onlyGrey })
   check(JSON.stringify(rgba.bursts) === JSON.stringify(plain.bursts), 'RGBA pictures give the same bursts as RGB')
   check(grey.bursts.length === plain.bursts.length, 'grey pictures give the same number of bursts')
+  let k = 0
+  const holes = runEvening(31, {}, { finder: (w, h) => { const show = watchShow(w, h); return { ...show, picture: (data, time) => ++k % 9 ? show.picture(data, time) : null } } })
+  check(pairUp(holes).length === holes.truth.length, 'a film that lost every ninth picture: all bursts found')
+  const empty = watchShow(320, 180).end(), black = watchShow(321, 179)
+  for (let i = 0; i < 30; i++) black.picture(new Uint8ClampedArray(321 * 179 * 4), i / 30)
+  check(!empty.bursts.length && !black.end({ sound: new Float32Array(48000), rate: 48000 }).bursts.length, 'no picture at all, or only black ones: no burst and no error')
 
   // The geometry alone, with the true distance and place.
   let off = 0

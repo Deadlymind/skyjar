@@ -11,7 +11,7 @@
 import { RAYS, DYE, alone, glance, firstLook, judge, pack, run } from './burst.js'
 import { steadyHand } from './steady.js'
 
-export function watchFilm(width, height, log = null) {
+export function watchFilm(width, height) {
   const count = width * height
   const unit = Math.max(width, height) / 320
   const cell = Math.max(1, Math.round(2 * unit)) // the coarse picture for finding seeds
@@ -24,7 +24,7 @@ export function watchFilm(width, height, log = null) {
   const past = [] // the last pictures, newest last
   let seeds = []
   let open = []
-  const found = [], all = []
+  const found = []
   let burnt = [] // where a burst was a moment ago: falling embers and smoke
   const rise = new Uint8Array(cw * ch), rough = new Uint16Array(cw * ch), highMost = new Uint8Array(cw * ch), lowMost = new Uint8Array(cw * ch), softMostHigh = new Uint8Array(cw * ch), softMostLow = new Uint8Array(cw * ch)
   let last = -Infinity
@@ -44,7 +44,6 @@ export function watchFilm(width, height, log = null) {
     burnt = burnt.filter(b => time - b.time < 5)
     const busy = [...open.map(w => ({ x: w.x, y: w.y + 0.2 * w.now, r: 1.1 * w.now + 6 * unit })), ...burnt]
     Object.assign(now, hand(now.rgb, time, busy.map(b => ({ x: b.x + (old?.x ?? 0), y: b.y + (old?.y ?? 0), r: b.r }))))
-    log?.('hand', time, now)
     coarse(now, width, cell, cw, ch)
 
     let news = []
@@ -121,7 +120,6 @@ export function watchFilm(width, height, log = null) {
         // The front of a fast burst jumps over the gap between two pictures, as small spots.
         return away < 7 ? s.rise < 1.8 * o.rise : away < 12 + 170 * age && s.rise < 0.35 * o.rise
       })
-      log?.('seed', now.time, s, known)
       if (known) continue
       seeds.push({ ...s, level: now.high[s.at], base: past.at(-1).high[s.at], time: now.time, done: false })
       left--
@@ -139,14 +137,13 @@ export function watchFilm(width, height, log = null) {
     const centre = middle(seed, old, early)
     // A spark or a strobe is dark again by now.
     if (centre && newLight(past.at(-1), old, centre.x, centre.y, 16).sum < 0.1 * Math.max(...early.map(p => newLight(p, old, centre.x, centre.y, 16).sum))) return
-    log?.('check', seed.time, seed, centre)
     if (!centre) return
     const watch = {
       seed, time: seed.time, x: centre.x, y: centre.y, before: old, rays: [], over: false, dark: 0, most: 0,
       beforeX: before.at(-1).x, beforeY: before.at(-1).y, width, height, unit, reach, glance: false, size: 0, now: 0, last: before.at(-1).time,
     }
     for (const p of past.slice(start)) follow(watch, p, [])
-    open.push(watch); all.push(watch)
+    open.push(watch)
   }
 
   // Light within a radius that was not there before: its amount and its middle.
@@ -267,7 +264,9 @@ export function watchFilm(width, height, log = null) {
     return alone(found)
   }
 
-  return { picture, end, all, shift: () => ({ x: past.at(-1)?.x ?? 0, y: past.at(-1)?.y ?? 0 }) }
+  // How far the hand has moved since the first picture.
+  const shift = () => ({ x: past.at(-1)?.x ?? 0, y: past.at(-1)?.y ?? 0 })
+  return { picture, end, shift }
 }
 
 function rayTable(reach) {

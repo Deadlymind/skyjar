@@ -96,7 +96,7 @@ function likeABang(jump, i, list, most) {
 // right delay is the one that explains many bursts at once and leaves few strong bangs over.
 // This tries all delays from 0.27 to 4.9 seconds (90 to 1,600 metres). A show can have two places,
 // a near and a far one. The answer: `places` [{ delay, sure, bangs, bursts }], and for every burst
-// { delay, sure, place }. A delay of null means "not sure".
+// { delay, sure, place }. A delay of null means "not sure"; below 0.85 it is a "maybe".
 
 const HEARD = 0.6 // so many bursts have a bang that a film can hold
 const bell = (x, sd) => Math.exp(-x * x / (2 * sd * sd)) / (sd * 2.5066)
@@ -123,9 +123,10 @@ export function delays(times, { length, bangs }, sureFrom = 0.7) {
     const sure = near / all
     if (sure < (place ? 0.9 : 0.7)) break
     places.push({ delay: best.delay, sure, bangs: best.pairs.length, bursts: open.length })
-    for (const { i, bang, points } of best.pairs) {
+    for (const pair of best.pairs) {
+      const { i, bang, points } = pair
       if (points < 1) continue
-      const delay = bang.time - times[i], one = certainty(sure, points, Math.abs(delay / best.delay - 1), best.pairs.length, bang.like)
+      const delay = bang.time - times[i], one = certainty(sure, points, Math.abs(delay / best.delay - 1), best.pairs.length, bang.like, alone(pair, best, times))
       own[i] = { delay: one >= sureFrom ? delay : null, sure: one, place }
     }
     const used = best.pairs.map(p => p.bang)
@@ -136,10 +137,28 @@ export function delays(times, { length, bangs }, sureFrom = 0.7) {
   return { places, bursts: own }
 }
 
-// How sure is one pair, when the place is this sure? Counted on evenings of the program.
-function certainty(place, points, off, many, like) {
-  const p = Math.min(place, 0.999)
-  return 1 / (1 + Math.exp(1.666 - 0.407 * Math.log(p / (1 - p)) - 0.456 * Math.min(8, points) - 6.8 * Math.min(0.12, off) - 0.174 * Math.min(5, many) + 0.129 * Math.min(4, like)))
+// How sure is one pair, when the place is this sure? Counted on evenings of the program. When
+// fireworks fly all over the town, one or two bangs fit by chance: that is never more than a "maybe".
+function certainty(place, points, off, many, like, own) {
+  const p = Math.min(place, 0.999), most = many === 1 ? 0.75 : many === 2 ? 0.84 : 1
+  return Math.min(most, own / (1 + Math.exp(1.666 - 0.407 * Math.log(p / (1 - p)) - 0.456 * Math.min(8, points) - 6.8 * Math.min(0.12, off) - 0.174 * Math.min(5, many) + 0.129 * Math.min(4, like))))
+}
+
+// Two bursts at nearly the same time and one bang, or two bangs for one burst: who belongs to
+// whom? Every other way to pair them up that gives another distance takes its share.
+function alone({ i, bang, points }, { all, pairs }, times) {
+  let others = 0
+  for (const p of all) {
+    if ((p.i === i) === (p.bang === bang)) continue // this pair itself, or one that has nothing to do with it
+    const delay = bang.time - times[i], off = p.i === i ? p.bang.time - times[i] - delay : times[p.i] - times[i]
+    if (Math.abs(off) < Math.max(0.045, 0.05 * delay)) continue // the same distance within the limits
+    // The burst or the bang of the other way may have a partner already, who then loses it.
+    const taken = p.i === i ? pairs.find(q => q.bang === p.bang) : pairs.find(q => q.i === p.i)
+    let gain = p.points - points
+    if (taken) { const back = all.find(q => p.i === i ? q.i === taken.i && q.bang === bang : q.i === i && q.bang === taken.bang); gain += (back?.points ?? 0) - taken.points }
+    others += Math.exp(Math.min(3, gain))
+  }
+  return 1 / (1 + 1.5 * others)
 }
 
 const isEcho = (jump, bang) => jump.time > bang.time && jump.time < bang.time + 1.75 && jump.force < bang.force + 5
@@ -167,5 +186,5 @@ function explain(delay, times, open, free, length, chance) {
   }
   // A strong bang that belongs to nothing speaks against this delay.
   for (const bang of free) if (bang.like > 0 && !bangs.has(bang) && !pairs.some(p => isEcho(bang, p.bang))) points -= 0.6 * bang.like
-  return { delay, points, pairs }
+  return { delay, points, pairs, all }
 }

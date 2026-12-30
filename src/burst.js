@@ -120,15 +120,8 @@ export function grow(watch) {
     }
     if (!best || total > best.total) best = { total, tau, sides }
   }
-  // The same light standing still would fit this well.
+  // How far the picture goes on each side.
   best.sides.forEach((side, s) => {
-    side.still = 0
-    for (let r = 2; r < reach; r++) {
-      let sum = 0
-      for (let k = 0; k < edges.length; k++) sum += edges[k][s * reach + r]
-      side.still = Math.max(side.still, sum)
-    }
-    // How far the picture goes on this side.
     side.room = Math.min(RAY_X[s] > 0.01 ? (width - x) / RAY_X[s] : RAY_X[s] < -0.01 ? -x / RAY_X[s] : Infinity, RAY_Y[s] > 0.01 ? (height - y) / RAY_Y[s] : RAY_Y[s] < -0.01 ? -y / RAY_Y[s] : Infinity)
   })
 
@@ -138,26 +131,14 @@ export function grow(watch) {
   const half = order.slice(0, Math.max(4, Math.round(order.length / 2)))
   let ax = 0, ay = 0, sum = 0
   best.sides.forEach((side, s) => { if (!seen.includes(side)) return; ax += side.fit * RAY_X[s]; ay += side.fit * RAY_Y[s]; sum += side.fit })
-  // Is there light all the time, inside of the front?
-  const inside = rays.map((ray, k) => ages[k] > 0.75 ? 0 : innerLight(ray, best, run(ages[k] + 0.03, best.tau), unit))
-  const first = Math.max(...inside)
-  let gap = Infinity
-  for (let k = 0; k < rays.length; k++) if (ages[k] > 0.03 && ages[k] < 0.45) gap = Math.min(gap, inside[k])
   const strong = half.map(s => s.size).sort((a, b) => a - b)
   let leanX = 0, leanY = 0
   best.sides.forEach((side, s) => { leanX += 2 * side.fit * side.size * RAY_X[s] / (sum || 1); leanY += 2 * side.fit * side.size * RAY_Y[s] / (sum || 1) })
   return {
     leanX, leanY,
-    fit: mean(seen, s => s.fit), still: mean(seen, s => s.still), top: mean(half, s => s.fit), topStill: mean(half, s => s.still),
-    lean: sum ? Math.hypot(ax, ay) / sum : 1, steady: first ? gap / first : 0, seen: seen.length,
-    tau: best.tau, sides: best.sides, samples: picked.length, size: strong[Math.floor(strong.length / 2)],
+    fit: mean(seen, s => s.fit), top: mean(half, s => s.fit), lean: sum ? Math.hypot(ax, ay) / sum : 1,
+    tau: best.tau, sides: best.sides, size: strong[Math.floor(strong.length / 2)],
   }
-}
-
-function innerLight({ ray, far }, best, step, unit) {
-  let sum = 0
-  for (let s = 0; s < RAYS; s++) for (let r = 0, end = Math.min(far, best.sides[s].size * step + 4 * unit); r < end; r++) sum += ray[s * far + r]
-  return sum
 }
 
 function pick(rays, ages) {

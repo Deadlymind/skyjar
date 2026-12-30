@@ -266,7 +266,7 @@ function drawPart() {
 
 // ---- reading ----
 function drawReading() {
-  return [stage(video), head(say('hearing')), h('p', { className: 'lead', id: 'how-far' }, ' '), h('p', { className: 'made', id: 'deaf', hidden: true }), h('div', { className: 'go' }, button('second', say('stop'), () => now.film?.stop(), { id: 'stop' }))]
+  return [stage(now.film.screen), head(say('hearing')), h('p', { className: 'lead', id: 'how-far' }, ' '), h('p', { className: 'made', id: 'deaf', hidden: true }), h('div', { className: 'go' }, button('second', say('stop'), () => now.film?.stop(), { id: 'stop' }))]
 }
 async function readPart(from, to, mine) {
   const { film, evening } = now, length = to - from
@@ -296,6 +296,7 @@ async function readPart(from, to, mine) {
       far.textContent = [live.size ? say('readingFound', { n: live.size }) : '', time > 1.5 ? left > 2 ? say('toGo', { s: left > 20 ? Math.ceil(left / 5) * 5 : left }) : say('nearly') : ''].filter(Boolean).map((s, i) => i ? s : capital(s)).join(', ')
     },
     news: list => { if (mine === turn) for (const n of list) arrive(n, live, evening) },
+    fresh: () => { live.clear(); shifts.length = 0; if (mine === turn) { line.show({ bursts: [], head: 0 }); $('.stage', panel)?.replaceChildren(video) } },
     tap: () => new Promise(done => { go('tap', { tapped: () => { go('reading'); $('h2', panel).textContent = say('reading'); done() } }) }),
   })
   if (mine !== turn) return
@@ -323,7 +324,7 @@ function arrive({ name, burst: raw }, live, evening) {
 }
 // Where a burst stands on the page right now, in the film: the hand has moved since the first picture.
 function placeInFilm(b, evening) {
-  const r = video.getBoundingClientRect(), s = evening.shifts?.findLast?.(([t]) => t <= b.time + 0.3) ?? [0, 0, 0], k = r.width / evening.view.width
+  const r = (now.film?.screen ?? video).getBoundingClientRect(), s = evening.shifts?.findLast?.(([t]) => t <= b.time + 0.3) ?? [0, 0, 0], k = r.width / evening.view.width
   return r.width > 30 && r.bottom > 0 ? { x: r.left + (b.x + s[1]) * k, y: r.top + (b.y + s[2]) * k } : null
 }
 function fly(b, from, land) {

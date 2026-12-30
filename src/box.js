@@ -1,6 +1,6 @@
 // Looks into the file of a film (MP4 or MOV, as phones make them) without loading it: when it was
-// filmed, how many pictures, which kind of pictures, and where its sound lies. The sound alone is
-// some hundred kilobytes, the film can be some hundred megabytes: only the sound is read.
+// filmed, where each picture lies, and where its sound lies. The film can be some hundred megabytes:
+// only the parts that are needed are read, one after the other.
 //
 //   const info = await lookInside(file)          // null: not such a file, or it is built in another way
 //   const { bytes, start } = await soundOf(file, info, 0, 60)     // an AAC file; `start`: the film time of its first sample
@@ -60,7 +60,7 @@ function read(v) {
   const head = v.find(all, 'mvhd')
   if (head) {
     const big = v.getUint8(head[0]) === 1, at = head[0] + 4, made = big ? Number(v.getBigUint64(at)) : v.getUint32(at)
-    scale = v.getUint32(at + (big ? 16 : 8))
+    movieScale = scale = v.getUint32(at + (big ? 16 : 8))
     out.long = (big ? Number(v.getBigUint64(at + 20)) : v.getUint32(at + 12)) / scale
     // Seconds since 1904. Cameras without a clock write nothing useful.
     if (made > 2082844800 + 1e9) out.created = (made - 2082844800) * 1000
@@ -69,7 +69,7 @@ function read(v) {
     if (name !== 'trak') continue
     const track = [a, b], who = v.find(track, 'mdia', 'hdlr'), kind = who && letters(v, who[0] + 8)
     if (kind === 'vide' && !out.codec) Object.assign(out, pictures(v, track))
-    if (kind === 'soun' && !out.sound?.offsets) out.sound = soundTrack(v, track, scale) // newer iPhones add a second, spatial one
+    if (kind === 'soun' && !out.sound?.offsets) out.sound = soundTrack(v, track) // newer iPhones add a second, spatial one
   }
   return out.codec || out.sound ? out : null
 }
@@ -84,20 +84,36 @@ function pictures(v, track) {
   const scale = clock(v, track), times = v.find(table, 'stts'), runs = Math.min(v.getUint32(times[0] + 4), 1e6)
   let n = 0, long = 0
   for (let i = 0, at = times[0] + 8; i < runs; i++, at += 8) { n += v.getUint32(at); long += v.getUint32(at) * v.getUint32(at + 4) }
-  const [head] = v.find(track, 'tkhd'), m = head + (v.getUint8(head) === 1 ? 52 : 40), [p, q] = [v.getInt32(m) / 65536, v.getInt32(m + 4) / 65536]
-  return { codec, pictures: n, fps: long ? n * scale / long : 0, turn: (Math.round(Math.atan2(q, p) * 2 / Math.PI) * 90 + 360) % 360 }
+  const [head] = v.find(track, 'tkhd'), m = head + (v.getUint8(head) === 1 ? 52 : 40), [p, q, r, s] = [0, 4, 12, 16].map(k => v.getInt32(m + k) / 65536), turn = (Math.round(Math.atan2(q, p) * 2 / Math.PI) * 90 + 360) % 360
+  const out = { codec, pictures: n, fps: long ? n * scale / long : 0, turn, video: null }
+  // Straight from the file only when nothing is unusual: not mirrored, square pixels.
+  const width = v.getUint16(entries + 40), height = v.getUint16(entries + 42), wide = v.getUint32(m + 36) / 65536, high = v.getUint32(m + 40) / 65536
+  if (p * s - q * r > 0.9 && p * s - q * r < 1.1 && Math.abs(wide / high / (width / height) - 1) < 0.02) try { out.video = pictureTable(v, track, table, entries, codec, { width, height, turn, scale }) } catch { /* then the film is played instead */ }
+  return out
 }
 
-function soundTrack(v, track, movieScale) {
-  const table = v.find(track, 'mdia', 'minf', 'stbl'), stsd = v.find(table, 'stsd'), codec = letters(v, stsd[0] + 12), scale = clock(v, track)
-  if (codec !== 'mp4a') return { codec }
-  // The note for the decoder: search for "esds", which phones hide in different depths.
-  let es = 0
-  for (let at = stsd[0] + 16; at < stsd[1] - 4; at++) if (v.getUint32(at) === 0x65736473) { es = at + 8; break }
-  const note = es && decoderNote(v, es, stsd[1])
-  if (!note) return { codec }
+// What a decoder needs to take the pictures one by one: the note for it, and place, size and time of each.
+function pictureTable(v, track, table, entries, codec, look) {
+  const inside = [entries + 8 + 8 + 78, entries + 8 + v.getUint32(entries + 8)], hex = (at, n) => Array.from({ length: n }, (_, i) => v.getUint8(at + i).toString(16).padStart(2, '0')).join('')
+  let name = null, note = null
+  if (codec === 'avc1' || codec === 'avc3') { note = v.find(inside, 'avcC'); name = note && `${codec}.${hex(note[0] + 1, 3)}` }
+  if (codec === 'hvc1' || codec === 'hev1') {
+    note = v.find(inside, 'hvcC')
+    if (note) {
+      const [at] = note, one = v.getUint8(at + 1), fits = [...v.getUint32(at + 2).toString(2).padStart(32, '0')].reverse().join('')
+      let more = Array.from({ length: 6 }, (_, i) => v.getUint8(at + 6 + i)); while (more.length && !more.at(-1)) more.pop()
+      name = [codec, ['', 'A', 'B', 'C'][one >> 6] + (one & 31), parseInt(fits, 2).toString(16), (one & 32 ? 'H' : 'L') + v.getUint8(at + 12), ...more.map(b => b.toString(16))].join('.')
+    }
+  }
+  if (!name) return null
+  const { offsets, lengths, when } = samples(v, table), count = lengths.length, { pause, skip } = editsOf(v, track, look.scale), early = v.find(table, 'ctts'), firsts = v.find(table, 'stss'), key = new Uint8Array(count)
+  if (early) { const signed = v.getUint8(early[0]) === 1; for (let i = 0, k = 0, n = v.getUint32(early[0] + 4); i < n; i++) for (let c = v.getUint32(early[0] + 8 + 8 * i), d = signed ? v.getInt32(early[0] + 12 + 8 * i) : v.getUint32(early[0] + 12 + 8 * i); c > 0 && k < count; c--, k++) when[k] += d }
+  if (firsts) for (let i = 0, n = v.getUint32(firsts[0] + 4); i < n; i++) { const k = v.getUint32(firsts[0] + 8 + 4 * i) - 1; if (k < count) key[k] = 1 } else key.fill(1)
+  return { codec: name, note: new Uint8Array(v.buffer.slice(note[0], note[1])), ...look, offsets, lengths, key, times: Float64Array.from(when, t => pause + t / look.scale - skip) }
+}
 
-  // Where the pieces lie: runs of pieces with the same number of samples, the size of every sample, the place of every piece.
+// Where the samples of a track lie, how large they are, and when they are decoded (in its own clock).
+function samples(v, table) {
   const [sizes] = v.find(table, 'stsz'), same = v.getUint32(sizes + 4), count = Math.min(v.getUint32(sizes + 8), 5e6)
   const [runs] = v.find(table, 'stsc'), many = v.getUint32(runs + 4), far = v.find(table, 'co64'), places = far ?? v.find(table, 'stco'), pieces = v.getUint32(places[0] + 4)
   const [times] = v.find(table, 'stts'), offsets = new Float64Array(count), lengths = new Uint32Array(count), when = new Float64Array(count)
@@ -107,8 +123,12 @@ function soundTrack(v, track, movieScale) {
     for (let n = v.getUint32(runs + 12 + 12 * run); n > 0 && k < count; n--, k++) { lengths[k] = same || v.getUint32(sizes + 12 + 4 * k); offsets[k] = at; at += lengths[k] }
   }
   for (let i = 0, k = 0, t = 0, n = v.getUint32(times + 4); i < n; i++) for (let c = v.getUint32(times + 8 + 8 * i), d = v.getUint32(times + 12 + 8 * i); c > 0 && k < count; c--, k++) { when[k] = t; t += d }
+  return { offsets, lengths, when }
+}
 
-  // The edit list: a pause at the start, and how much of the encoder's warm-up is skipped.
+// The edit list: a pause at the start, and how much of the track is skipped (the warm-up of a sound).
+let movieScale = 1000
+function editsOf(v, track, scale) {
   let pause = 0, skip = 0
   const list = v.find(track, 'edts', 'elst')
   if (list) {
@@ -119,6 +139,19 @@ function soundTrack(v, track, movieScale) {
       else { skip = from / scale; break }
     }
   }
+  return { pause, skip }
+}
+
+function soundTrack(v, track) {
+  const table = v.find(track, 'mdia', 'minf', 'stbl'), stsd = v.find(table, 'stsd'), codec = letters(v, stsd[0] + 12), scale = clock(v, track)
+  if (codec !== 'mp4a') return { codec }
+  // The note for the decoder: search for "esds", which phones hide in different depths.
+  let es = 0
+  for (let at = stsd[0] + 16; at < stsd[1] - 4; at++) if (v.getUint32(at) === 0x65736473) { es = at + 8; break }
+  const note = es && decoderNote(v, es, stsd[1])
+  if (!note) return { codec }
+
+  const { offsets, lengths, when } = samples(v, table), { pause, skip } = editsOf(v, track, scale)
   return { codec, ...note, offsets, lengths, start: Float64Array.from(when, t => pause + t / scale - skip) }
 }
 

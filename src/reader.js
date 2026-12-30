@@ -1,13 +1,17 @@
-// Opens a film and reads it while it plays: first the sound, then picture after picture.
+// Opens a film and reads it: first the sound, then picture after picture.
 //
 //   const film = await openFilm(file, video)            // fails with a Trouble: its `why` is a key of words.trouble
 //   await film.listen(from, to)                          // { wave, bangs, length } or null: `film.deaf` says why
 //   const { bursts } = await film.read({ from, to, step, news, tap })
 //   film.stop()                                          // read() answers with what there is so far
+//   film.screen                                          // shows the film while it is read
 //
+// There are two ways. Where the browser can, the pictures are taken out of the file one by one, see
+// take.js. Else the film plays, and every picture that the browser shows is looked at.
 // The film never leaves the device, and never stands in the memory as a whole.
 
 import { lookInside, soundOf } from './box.js'
+import { canTake, take, upright } from './take.js'
 
 export const MOST = 60 // so many seconds are read at once
 const LONG = 320 // the longer side of the pictures for the finder
@@ -65,7 +69,10 @@ export async function openFilm(file, video) {
       video.currentTime = 0; await back
     }
   } catch (e) { if (video.src === address) video.removeAttribute('src'); URL.revokeObjectURL(address); throw e.why === 'slow' ? e : closed() }
-  return new Film(file, video, info, address)
+  const film = new Film(file, video, info, address)
+  film.way = await canTake(info?.video)
+  if (film.way) film.screen = Object.assign(document.createElement('canvas'), film.screenSize)
+  return film
 }
 
 class Film {
@@ -77,6 +84,9 @@ class Film {
     const k = Math.min(1, LONG / Math.max(this.wide, this.high))
     this.view = { width: Math.max(2, Math.round(this.wide * k)), height: Math.max(2, Math.round(this.high * k)) }
     this.sound = null; this.rate = 0; this.deaf = null
+    this.way = null; this.screen = video
+    const s = Math.min(1, 960 / Math.max(this.wide, this.high))
+    this.screenSize = { width: Math.round(this.wide * s), height: Math.round(this.high * s) }
   }
 
   // The sound of a part of the film, as numbers. Null when there is none, `deaf` says why.
@@ -107,14 +117,51 @@ class Film {
     } catch { this.deaf = 'strange'; this.sound = null; return null }
   }
 
-  // Plays the part of the film and gives every picture to the finder.
+  // Gives every picture of the part to the finder.
   //   step({ time, shift })   after every picture;   news(bursts)   bursts that have burned out
   //   tap()                   the browser wants a tap before it plays: answer with a promise
-  async read({ from = 0, to = this.length, celsius = 5, step = () => {}, news = () => {}, tap = async () => {} } = {}) {
-    const { video, view } = this, { width, height } = view
-    const canvas = Object.assign(document.createElement('canvas'), { width, height }), g = canvas.getContext('2d', { willReadFrequently: true, alpha: false })
-    g.imageSmoothingQuality = 'high'
+  //   fresh()                 the first way failed, everything starts again
+  async read({ from = 0, to = this.length, celsius = 5, step = () => {}, news = () => {}, tap = async () => {}, fresh = () => {} } = {}) {
     this.halt = false
+    if (this.way) {
+      try { return await this.pick(from, to, celsius, step, news) } catch (e) {
+        if (e instanceof Trouble) throw e
+        console.info('The film is played instead:', e.message)
+        this.way = null; this.screen = this.video; fresh()
+      }
+    }
+    return this.play(from, to, celsius, step, news, tap)
+  }
+
+  // The first way: picture by picture out of the file.
+  async pick(from, to, celsius, step, news) {
+    const { view: { width, height }, info: { video: table }, screen } = this, eye = new Eye(width, height), g = screen.getContext('2d', { alpha: false })
+    await ask({ do: 'start', width, height })
+    let last = -1, taken = 0, waiting = 0, broken = null, shown = 0, light = 0, bell = () => {}
+    const count = await take(this.file, table, this.way, from, to, async (frame, time) => {
+      const at = time - from, now = performance.now()
+      if (at - last < 0.024) return
+      const data = eye.look(frame, table.turn)
+      if (now - shown > 30) { upright(g, frame, table.turn, screen.width, screen.height); shown = now }
+      if (taken < 30) for (let i = 0; i < data.length; i += 41) light = Math.max(light, data[i - i % 4])
+      else if (light < 3) throw new Error('all pictures are black')
+      last = at; taken++; waiting++
+      ask({ do: 'picture', data: data.buffer, time: at }, [data.buffer]).then(r => { waiting--; step({ time: at, shift: r.shift }); if (r.news.length) news(r.news); bell() }, e => { broken = e; bell() })
+      while (waiting > 4 && !broken && !this.halt) await new Promise(done => { bell = done })
+    }, () => this.halt || broken)
+    if (broken) throw broken
+    if (!count && !this.halt) throw new Error('no pictures')
+    return this.answer(celsius, last, taken)
+  }
+
+  async answer(celsius, last, pictures) {
+    const { sound, rate } = this, heard = sound && this.halt ? sound.subarray(0, Math.max(1, Math.round((last + 0.05) * rate))) : sound
+    return { ...await ask({ do: 'end', sound: heard && heard.slice(), rate, celsius }), pictures, until: last }
+  }
+
+  // The second way: the film plays.
+  async play(from, to, celsius, step, news, tap) {
+    const { video, view: { width, height } } = this, eye = new Eye(width, height)
     await ask({ do: 'start', width, height })
     const fps = this.info?.fps > 5 && this.info.fps < 480 ? this.info.fps : 30, holes = new Set()
     let last = -1, taken = 0, waiting = 0, rate = fps > 26 ? 1.6 : 2, mark = { time: from, taken: 0 }, slowest = false, done, broken = null
@@ -125,8 +172,7 @@ class Film {
       if (time < from - 1e-3 || at - last < 0.024) return
       // Did the browser skip a part of the film? Then back to it, once for every place.
       if (taken && at - last > 0.13 && holes.size < 12 && !holes.has(Math.round(last * 4))) { holes.add(Math.round(last * 4)); video.currentTime = Math.max(0, from + last - 0.05); return }
-      g.drawImage(video, 0, 0, width, height)
-      const data = g.getImageData(0, 0, width, height).data.buffer
+      const data = eye.look(video).buffer
       last = at; taken++; waiting++
       ask({ do: 'picture', data, time: at }, [data]).then(r => {
         waiting--
@@ -163,29 +209,49 @@ class Film {
       video.removeEventListener('ended', ended); video.removeEventListener('error', wrong); document.removeEventListener('visibilitychange', hide)
     }
     if (broken && taken < 20) throw broken
-    const { sound, rate: samples } = this, heard = sound && this.halt ? sound.subarray(0, Math.round((last + 0.05) * samples)) : sound
-    const answer = await ask({ do: 'end', sound: heard && heard.slice(), rate: samples, celsius })
-    return { ...answer, pictures: taken, until: last }
+    return this.answer(celsius, last, taken)
   }
   stop() { this.halt = true; this.end?.() }
 
   // Small pictures of a short part, for the loop where light and bang come together: [{ time, canvas }].
   async cut(from, to, high = 270) {
     const { video } = this, k = Math.min(1, high / Math.min(this.wide, this.high)), width = Math.round(this.wide * k), height = Math.round(this.high * k), list = []
+    const grab = (picture, time, turn = 0) => { if (list.length && time < list.at(-1).time + 0.024) return; const canvas = Object.assign(document.createElement('canvas'), { width, height }), g = canvas.getContext('2d', { alpha: false }); g.imageSmoothingQuality = 'high'; upright(g, picture, turn, width, height); list.push({ time, canvas }) }
+    if (this.way) try { await take(this.file, this.info.video, this.way, from, to, (frame, time) => grab(frame, time, this.info.video.turn)); if (list.length) return list } catch (e) { console.info('The film is played instead:', e.message); list.length = 0 }
     const byPicture = 'requestVideoFrameCallback' in HTMLVideoElement.prototype
-    const grab = time => { if (list.length && time <= list.at(-1).time + 1e-3) return; const canvas = Object.assign(document.createElement('canvas'), { width, height }), g = canvas.getContext('2d', { alpha: false }); g.imageSmoothingQuality = 'high'; g.drawImage(video, 0, 0, width, height); list.push({ time, canvas }) }
     const there = once(video, ['seeked'], ['error'], 9000).catch(() => 0)
     video.pause(); video.currentTime = Math.max(0, from); await there
     await new Promise(done => {
       const end = () => { clearTimeout(timer); video.removeEventListener('ended', end); video.pause(); done() }, timer = setTimeout(end, (to - from) * 2500 + 4000)
       const next = () => { if (byPicture) video.requestVideoFrameCallback((_, m) => step(m.mediaTime)); else requestAnimationFrame(() => step(video.currentTime)) }
-      const step = time => { if (time >= from - 0.02) grab(time); if (time >= to || video.ended) return end(); next() }
+      const step = time => { if (time >= from - 0.02) grab(video, time); if (time >= to || video.ended) return end(); next() }
       video.addEventListener('ended', end); video.playbackRate = 1; next()
       video.play().catch(end)
     })
     return list
   }
   close() { this.stop(); if (this.video.src === this.address) { this.video.pause(); this.video.removeAttribute('src'); this.video.load() } URL.revokeObjectURL(this.address) }
+}
+
+// Makes the small pictures for the finder.
+class Eye {
+  constructor(width, height) {
+    const make = (w, h, more) => { const canvas = Object.assign(document.createElement('canvas'), { width: w, height: h }), g = canvas.getContext('2d', { alpha: false, ...more }); g.imageSmoothingQuality = 'high'; return g }
+    Object.assign(this, { width, height, make, small: make(width, height, { willReadFrequently: true }), steps: [] })
+    // Where a browser shrinks only roughly, thin sparks would flicker: there the picture is halved step by step.
+    this.rough = !('imageSmoothingQuality' in this.small)
+  }
+  look(picture, turn = 0) {
+    const { width, height, small, steps, rough } = this
+    if (rough) {
+      const wide = picture.videoWidth || picture.displayWidth || picture.width, high = picture.videoHeight || picture.displayHeight || picture.height
+      if (!steps.length) for (let w = (turn % 180 ? high : wide) / 2, h = (turn % 180 ? wide : high) / 2; w > width * 1.2; w /= 2, h /= 2) steps.push(this.make(Math.round(w), Math.round(h)))
+    }
+    let from = picture, t = turn
+    for (const g of steps) { upright(g, from, t, g.canvas.width, g.canvas.height); from = g.canvas; t = 0 }
+    upright(small, from, t, width, height)
+    return small.getImageData(0, 0, width, height).data
+  }
 }
 
 async function decode(bytes, rate) {

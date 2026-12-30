@@ -65,9 +65,11 @@ Then open http://localhost:4424.
 
 `node test/all.mjs 700001 20` runs 20 other evenings and only shows the numbers.
 
+`test/page.mjs` (a part of `all.mjs`) checks what does not need a film: that `index.html` says the same as `src/words.js`, that no sentence is left over, and the small helpers around the finder.
+
 `tools/film.html` turns an evening of the program into a real film file. The example was made with it.
 
-After changing files, run `node tools/offline.mjs`. It writes the list that lets the app open without a connection.
+After changing words or files, run `node tools/page.mjs` and then `node tools/offline.mjs`. The first writes the words of the first screen into `index.html`, so that they stand there before the program has come (the pictures in `pictures/` show the same jars until then). The second writes the list that lets the app open without a connection.
 
 ## What is in here from others
 

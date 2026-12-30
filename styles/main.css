@@ -116,7 +116,7 @@ footer { border-top: 1px solid var(--line); padding: 24px var(--page) 34px; disp
 /* Upright: headline on the sky, the jar below it, sentence and button under the sill. */
 @media (max-width: 760px) and (max-aspect-ratio: 4/3), (max-aspect-ratio: 118/100) {
   :root { --view: clamp(400px, 64svh, 900px); } .still img { object-position: 50% 100%; }
-  header { height: 60px; } .mark { font-size: 1.4375rem; }
+  header { height: 60px; } .mark { font-size: min(1.4375rem, 7.4vw); } nav { gap: 18px; } nav a { font-size: min(1.0313rem, 4.6vw); white-space: nowrap; }
   #words { margin: 0; width: auto; min-height: 0; padding: 0 var(--page) 26px; grid-template-rows: minmax(var(--view), auto); align-content: start; justify-items: stretch; gap: 0; background: linear-gradient(transparent var(--view), var(--wall) 0); }
   #words > h1, #words > h2 { align-self: start; padding-top: 62px; font-size: clamp(2rem, 9.4vw, 4.5rem); pointer-events: none; }
   #words > .lead { margin-top: 18px; } .go { margin-top: 18px; } .go > * { flex: 1 1 auto; } .made { margin-top: 14px; }

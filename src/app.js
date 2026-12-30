@@ -79,7 +79,7 @@ function make() {
   }
   if (flat()) paint()
 }
-new ResizeObserver(make).observe(canvas)
+const watcher = new ResizeObserver(make); watcher.observe(canvas); watcher.observe(panel)
 
 // Without 3D the front jar is a drawing. `since`: it opens again, as after a tap.
 let painted = 0

@@ -19,8 +19,8 @@ Everything happens in your browser. The film is never sent to anybody. The shelf
 
 - **Pictures out of the film** (`src/box.js`, `src/take.js`, `src/reader.js`). MP4 and MOV files are opened by the page itself, and the browser decodes picture after picture. Other films are played and watched while they run. Only small pictures are used, 320 pixels long, and never the whole film at once.
 - **The hand** (`src/steady.js`). The lamps and roofs of the picture show how the phone moved.
-- **The bursts** (`src/film.js`, `src/arrive.js`, `src/burst.js`, `src/shape.js`, `src/kinds.js`). New light that opens from one point to all sides is a burst. A rocket, a lamp or a headlight does not do that. How it grows and falls says what kind it was and how wide.
-- **The bangs** (`src/sound.js`). A bang begins suddenly in all pitches. The finder looks for one distance, or two, that fits many bursts at the same time.
+- **The bursts** (`src/film.js`, `src/arrive.js`, `src/burst.js`, `src/shape.js`, `src/kinds.js`). New light that opens from one point to all sides is a burst. A rocket, a lamp or a headlight does not do that, and light that comes again and again to the same few points is a lamp that blinks. How it grows and falls says what kind it was and how wide.
+- **The bangs** (`src/sound.js`). A bang begins suddenly in all pitches. The finder looks for one distance, or two or three, that fits many bursts at the same time. Then it tries the same with burst times made by chance. If chance does nearly as well, the bangs say nothing, and SkyJar says so: "Too many bangs to tell them apart".
 - **The burst that you tap** (`src/tapped.js`). From the tap the page goes back to the moment when the light at this place grew the most, and measures the new light around it.
 - **Metres** (`src/metres.js`). Sound flies 331.3 metres in a second at 0 °C, and 0.6 metres more for every degree. The width comes from the angle of an ordinary phone lens.
 - **The windowsill** (`src/sill.js`) is drawn with three.js, light, glass and shadows are computed. Without 3D the front jar is a drawing.
@@ -39,7 +39,7 @@ The heavy work runs beside the page (`src/worker.js`), so nothing freezes.
 
 What it is not sure of stands pale on the time line, with the question "Maybe a burst. Keep it?". It is not counted, and it gets a jar only when you keep it.
 
-In two of the four films the distances of the bursts agree with each other: eight of ten lie between 234 and 270 metres, and seven of ten between 926 and 969 metres. Nobody has measured the true distance there.
+In two of the four films the distances agree with each other within the film. Counted with the speed of sound at 5 °C: in a film of 26 seconds eight of nine bursts lie between 220 and 270 metres. In a longer one, seconds 40 to 100, seven of twelve lie between 866 and 912 metres, and the other five get no number. Nobody has measured the true distances there, and nobody has noted the temperature.
 
 **Evenings made by a program.** Here the truth is known (`test/evening.mjs`): rockets with wind and smoke, five kinds of bursts, a shaking hand, street lamps, voices, music, echoes and firecrackers next door.
 
@@ -53,7 +53,9 @@ In two of the four films the distances of the bursts agree with each other: eigh
 
 An older finder found 96 % here, but only 14 of the 26 clear bursts in the real films. It knew nothing but evenings like these. The one in the app was taught with real films, and I took the loss here for the gain there. In 136 other new evenings it found 548 of 643 bursts.
 
-**The distance.** The app never guesses. In these 136 evenings it named 255 distances without asking, 247 of them were right, within 5 percent or 15 metres. In about half of the evenings it was not sure enough and gave no number before a person had listened. In 108 of the 128 evenings with a bang to hear, the burst that it offers for listening had one of its own, and then the right bang was among the first three suggestions every time.
+**The distance.** The app never guesses. In these 136 evenings it named 241 distances without asking, 233 of them were right, within 5 percent or 15 metres. In more than half of the evenings it was not sure enough and gave no number before a person had listened. In 108 of the 128 evenings with a bang to hear, the burst that it offers for listening had one of its own, and then the right bang was among the first three suggestions every time.
+
+Firecrackers next to the phone fooled an older version. Now it gave no number in 160 evenings with nothing but firecrackers to hear. When ten bursts open within three seconds it still named four distances in 2 of 100 evenings, and they were wrong. Fireworks nearer than 100 metres can be 20 percent off.
 
 **A tap on a burst.** Six real films of fireworks from Wikimedia Commons, 87 bursts, each one tapped at three moments, not quite in the middle: the first light was found within a tenth of a second in 240 of 261 cases. The size of the ring was right within a factor of two in 192 of them, so please look at it and pull it.
 
@@ -81,7 +83,7 @@ Then open http://localhost:4424.
 
 `test/page.mjs` (a part of `all.mjs`) checks what does not need a film: that `index.html` says the same as `src/words.js`, that no sentence is left over, and the small helpers around the finder.
 
-`tools/film.html` turns an evening of the program into a real film file. The example was made with it.
+`tools/film.html` turns an evening of the program into a real film file. The example was made with it, too.
 
 After changing words or files, run `node tools/page.mjs` and then `node tools/offline.mjs`. The first writes the words of the first screen into `index.html`, so that they stand there before the program has come (the pictures in `pictures/` show the same jars until then). The second writes the list that lets the app open without a connection.
 

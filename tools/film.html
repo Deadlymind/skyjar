@@ -6,7 +6,9 @@
 import { makeEvening } from "../test/evening.mjs";
 import { mp4 } from "./mp4.js";
 
-window.make = async ({ seed = 32, wish = {}, size = 960, bits = 700000, audioBits = 96000, silent = false, channels = 1, turn = 0, last = false, quicktime = false, uneven = 0, codec = "avc1.42e01f", loud = 1, rate, extra = null, key = 45 } = {}) => {
+// The lens of a phone spreads bright light: soft copies of the picture on top of it.
+const shine = (g, canvas, w, glow) => { g.save(); g.globalCompositeOperation = "lighter"; for (const [soft, part] of [[1.5, 1], [7, 0.9]]) { g.globalAlpha = Math.min(1, glow * part); g.filter = `blur(${soft * w / 960}px)`; g.drawImage(canvas, 0, 0); } g.restore(); };
+window.make = async ({ seed = 32, wish = {}, size = 960, bits = 700000, audioBits = 96000, silent = false, channels = 1, turn = 0, last = false, quicktime = false, uneven = 0, codec = "avc1.42e01f", loud = 1, rate, extra = null, glow = 0, key = 45 } = {}) => {
   const evening = makeEvening(seed, { ...wish, size }), canvas = document.querySelector("canvas"), say = document.querySelector("#say"), g = canvas.getContext("2d", { alpha: false });
   let { width: w, height: h } = evening; w -= w % 2; h -= h % 2;
   // A phone that is held upright stores its pictures lying, and a note how to turn them.
@@ -21,7 +23,7 @@ window.make = async ({ seed = 32, wish = {}, size = 960, bits = 700000, audioBit
     k++;
     if (uneven && Math.sin(k * 12.9898) * 43758.5453 % 1 > 1 - uneven) continue; // a phone that loses pictures in the dark
     for (let i = 0, q = 0; i < data.length; i += 3, q += 4) { image.data[q] = data[i]; image.data[q + 1] = data[i + 1]; image.data[q + 2] = data[i + 2]; image.data[q + 3] = 255; }
-    g.putImageData(image, 0, 0); extra?.(g, time, w, h);
+    g.putImageData(image, 0, 0); if (glow) shine(g, canvas, w, glow); extra?.(g, time, w, h);
     s.setTransform(1, 0, 0, 1, 0, 0);
     if (turn) { s.translate(W / 2, H / 2); s.rotate((-turn * Math.PI) / 180); s.drawImage(canvas, -w / 2, -h / 2); } else s.drawImage(canvas, 0, 0);
     const frame = new VideoFrame(stored, { timestamp: Math.round(time * 1e6) });

@@ -8,7 +8,7 @@ import { lookAt } from './tapped.js'
 import { watchLight } from './why.js'
 
 let show = null, light = null, answer = null, seen = null, look = null
-const plain = ({ bursts, places }) => ({ bursts, places })
+const plain = ({ bursts, places, noisy }) => ({ bursts, places, noisy: !!noisy })
 
 export function handle(m) {
   switch (m.do) {
@@ -32,12 +32,13 @@ export function handle(m) {
       answer = answer.add(look)
       return { ...plain(answer), at: answer.bursts.findIndex(b => b.tapped && b.time === look.time) }
     }
-    case 'drop': answer = answer.drop(m.burst); return plain(answer) // one that is none
+    case 'drop': answer = answer.drop(m.bursts); return plain(answer) // those that are none
     case 'pick': answer = answer.pick(m.burst, m.delay); return plain(answer)
   }
 }
 
 if (typeof WorkerGlobalScope !== 'undefined' && self instanceof WorkerGlobalScope) {
+  self.postMessage({ ready: true }) // everything has come over the net
   self.onmessage = ({ data }) => {
     try { self.postMessage({ id: data.id, answer: handle(data) }) } catch (error) { self.postMessage({ id: data.id, error: String(error?.message ?? error) }) }
   }

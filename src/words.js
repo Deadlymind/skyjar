@@ -41,6 +41,7 @@ export const words = {
   farPicked: '{far} away, as you heard it. The bang came {late} seconds after the light.',
   farNone: 'SkyJar is not sure which bang belongs to it, so it gives no distance.',
   farNoBang: 'There is no bang in the film that could belong to it, so it has no distance.',
+  farNoisy: 'There were too many bangs to tell them apart, so it has no distance.',
   farDenied: 'No bang fitted for you, so it has no distance.',
   farHeard: 'No bang fitted for you, so this evening has no distances.',
   farSilent: 'The film has no sound, so nobody can say how far away it was.',
@@ -79,6 +80,7 @@ export const words = {
   partLabel: 'From {a} to {b}',
   partGo: 'Read this minute',
   hearing: 'Listening to the sound',
+  helper: 'A part of SkyJar is still coming over the net.',
   reading: 'Looking for bursts',
   readingFound: { one: '1 burst found', other: '{n} bursts found' },
   toGo: 'about {s} seconds to go',
@@ -132,6 +134,7 @@ export const words = {
 
   // Light and bang
   earHead: 'Bring light and bang together',
+  earNoisy: 'Too many bangs to tell them apart. Pull the white knob until you hear one just when the ringed burst opens.',
   earText: 'Pull the white knob along the sound until you hear the bang just when the ringed burst opens.',
   earSure: 'SkyJar thinks that this bang belongs to the ringed burst. Do you hear it just when the light opens?',
   earSecond: 'Then another burst, now this one has the ring. Pull the white knob until you hear the bang just when it opens.',
@@ -160,6 +163,11 @@ export const words = {
     shaky: ['The picture moves too much', 'The phone was swinging, so all lights jump and SkyJar cannot tell a burst from a lamp. You can: show it one.'],
   },
   nothingShow: 'Show a burst myself',
+  stoppedHead: 'No burst so far',
+  stoppedText: { one: 'You stopped after 1 second. Until then there was none.', other: 'You stopped after {n} seconds. Until then there was none.' },
+  stoppedEarly: 'You stopped before SkyJar had looked at the film.',
+  goOn: 'Go on',
+  torn: { one: 'The film breaks off after 1 second. Maybe it was not copied completely.', other: 'The film breaks off after {n} seconds. Maybe it was not copied completely.' },
   trouble: {
     hevc: ['This browser cannot open the film', 'It is in HEVC, the format of newer phones. Open skyjar.deadlymind.com on the phone that filmed it: phones can play their own films. For your next film on an iPhone: Settings, Camera, Formats, Most Compatible.'],
     closed: ['This browser cannot open the film', 'It may be damaged or in a rare format. MP4 and MOV films straight from a phone work best.'],
@@ -168,6 +176,7 @@ export const words = {
     empty: ['The file is empty', 'Maybe it was not copied completely. Please try the original.'],
     slow: ['The film does not open', 'Maybe it still lies in the cloud. Save it on this device first, then try again.'],
     broken: ['That went wrong', 'Something broke while the film was read. The film itself is as it was. Please try again.'],
+    offline: ['No connection', 'The part of SkyJar that reads films has not come over the net yet. Please try again when the connection is back.'],
     example: ['The example did not come', 'It needs a connection the first time. Your own films work without one.'],
     link: ['This link holds no jar', 'Maybe a part of it got lost. Ask for it again, or film your own firework.'],
   },
@@ -220,7 +229,7 @@ export const words = {
   canHead: 'What it can, and what it cannot',
   can: [
     'It finds bursts that open in the sky: round ones, rings, willows, palms and crackling ones. It does not find fountains and firecrackers on the ground.',
-    'The distance comes from the time between light and bang, with the speed of sound for the temperature you give. It is about as good as five percent.',
+    'The distance comes from the time between light and bang, with the speed of sound for the temperature you give. It is about as good as five percent. Fireworks nearer than 100 metres can be 20 percent off.',
     'It shows a distance only when it is sure. Otherwise it lets you listen, or gives none.',
     'Width and height are rounded and say "about". Nobody knows the lens of every phone.',
   ],
@@ -233,7 +242,7 @@ export const words = {
   code: 'The code on GitHub',
   more: 'More free apps',
 }
-export const tested = { evenings: 136, right: 247, numbers: 255 }
+export const tested = { evenings: 136, right: 233, numbers: 241 }
 
 export function say(key, values = {}) {
   let text = key.split('.').reduce((o, k) => o?.[k], words) ?? key

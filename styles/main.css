@@ -6,7 +6,7 @@
   --view: clamp(560px, calc(100svh - 104px), 980px);
 }
 * { box-sizing: border-box; margin: 0; }
-html { scroll-behavior: smooth; -webkit-text-size-adjust: 100%; }
+html { -webkit-tap-highlight-color: transparent; scroll-behavior: smooth; -webkit-text-size-adjust: 100%; }
 body { background: #fff; color: var(--ink); font: 400 1.0938rem/1.55 Outfit, system-ui, sans-serif; }
 h1, h2, h3 { font-weight: 500; text-wrap: balance; }
 h1 { font-size: clamp(2.375rem, 5.2vw, 5.125rem); line-height: 1.02; letter-spacing: -0.035em; }
@@ -135,7 +135,7 @@ footer { border-top: 1px solid var(--line); padding: 24px var(--page) 34px; disp
   .tips, .small { grid-template-columns: minmax(0, 1fr); } .tips { gap: 30px; margin-top: 30px; } .safe { margin-top: 38px; }
 }
 /* Low windows: what to press comes before the sentence. */
-@media (max-width: 760px) and (max-height: 700px) and (max-aspect-ratio: 4/3) { body[data-state="ear"] .side > :is(.lead, .links), body[data-state="check"] .side > :is(.lead, .links, .made) { order: 2; } body[data-cinema] .side h2 { font-size: 1.5625rem; } body[data-state="ear"], body[data-state="check"] { --film: 132px; } .show #line { height: 176px; } }
+@media (max-width: 760px) and (max-height: 700px) and (max-aspect-ratio: 4/3) { body[data-state="ear"] .side > :is(.lead, .links), body[data-state="check"] .side > :is(.lead, .links) { order: 2; } body[data-cinema] .side h2 { font-size: 1.5625rem; } body[data-state="ear"], body[data-state="check"] { --film: 132px; } .show #line { height: 176px; } }
 /* A phone held sideways: the whole window is the tool. */
 @media (max-height: 560px) and (min-aspect-ratio: 4/3) {
   :root, body[data-film], body[data-jar] { --view: max(300px, 100svh); --page: clamp(18px, 3.4vw, 48px); }

@@ -20,27 +20,38 @@ const SMALL_ENOUGH = 120e6 // films of an unknown build are decoded as a whole, 
 export class Trouble extends Error { constructor(why) { super(why); this.why = why } }
 
 // ---- the helper beside the page ----
-let worker = null, plan = null, count = 0
+// It comes together with the program and stays, so that a film can be read when the network has gone.
+// A worker that did not come is asked for again: each new one goes to the network once more.
+export let here = false
+let helper = null, count = 0
 const open = new Map()
-function start() {
-  if (worker || plan) return
-  try {
-    worker = new Worker(new URL('./worker.js', import.meta.url), { type: 'module' })
-    worker.onmessage = ({ data }) => { const o = open.get(data.id); open.delete(data.id); data.error ? o?.fail(new Trouble('broken')) : o?.done(data.answer) }
-    worker.onerror = () => { // no module workers here: the same work in the page itself
-      worker = null; plan = import('./worker.js')
-      for (const [id, o] of open) { open.delete(id); o.again() }
-    }
-  } catch { worker = null; plan = import('./worker.js') }
+const modules = () => { let yes = false; try { new Worker('data:text/javascript,', { get type() { yes = true; return 'module' } }).terminate() } catch { /* an old browser */ } return yes }
+const one = () => new Promise((done, fail) => {
+  const worker = new Worker(new URL('./worker.js', import.meta.url), { type: 'module' })
+  const gone = () => {
+    clearTimeout(timer); worker.terminate(); fail(new Trouble('offline'))
+    if (worker !== now) return
+    here = false; helper = now = null
+    for (const [id, o] of open) { open.delete(id); o.fail(new Trouble('broken')) }
+  }, timer = setTimeout(gone, 25000)
+  worker.onerror = e => { e.preventDefault(); gone() }
+  worker.onmessage = ({ data }) => {
+    if (data.ready) { clearTimeout(timer); now = worker; return done(worker) }
+    const o = open.get(data.id); open.delete(data.id); data.error ? o?.fail(new Trouble('broken')) : o?.done(data.answer)
+  }
+})
+let now = null
+async function hire() {
+  // No module workers here: the same work in the page itself.
+  if (!modules()) return import('./worker.js').catch(() => { throw new Trouble('offline') })
+  for (let tries = 1; ; tries++) try { return await one() } catch (e) { if (tries > 4) throw e; await new Promise(done => setTimeout(done, 700 * tries)) }
 }
-export function ask(message, give = []) {
-  start()
-  return new Promise((done, fail) => {
-    const id = ++count, here = () => plan.then(m => done(m.handle(message))).catch(() => fail(new Trouble('broken')))
-    if (!worker) return here()
-    open.set(id, { done, fail, again: here })
-    worker.postMessage({ id, ...message }, plan ? [] : give)
-  })
+// Fails with a Trouble that names the network. The next call tries again.
+export const prepare = () => helper ??= hire().then(w => { here = true; return w }, e => { helper = null; throw e })
+export async function ask(message, give = []) {
+  const w = await prepare()
+  if (w.handle) try { return w.handle(message) } catch { throw new Trouble('broken') }
+  return new Promise((done, fail) => { const id = ++count; open.set(id, { done, fail }); w.postMessage({ id, ...message }, give) })
 }
 
 const once = (target, good, bad = [], ms = 15000) => new Promise((done, fail) => {
@@ -121,8 +132,10 @@ class Film {
   //   step({ time, shift })   after every picture;   news(bursts)   bursts that have burned out
   //   tap()                   the browser wants a tap before it plays: answer with a promise
   //   fresh()                 the first way failed, everything starts again
-  async read({ from = 0, to = this.length, celsius = 5, step = () => {}, news = () => {}, tap = async () => {}, fresh = () => {} } = {}) {
-    this.halt = false
+  // One reading at a time: the next one waits until the one before has seen that it was stopped.
+  async free() { await this.running?.catch(() => 0); this.halt = false }
+  read(wish) { return this.running = this.look(wish) }
+  async look({ from = 0, to = this.length, celsius = 5, step = () => {}, news = () => {}, tap = async () => {}, fresh = () => {} } = {}) {
     if (this.way) {
       try { return await this.pick(from, to, celsius, step, news) } catch (e) {
         if (e instanceof Trouble) throw e

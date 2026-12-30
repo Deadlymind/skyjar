@@ -6,7 +6,7 @@ import { heights } from './heights.js'
 import { Line } from './line.js'
 import { inksOf, roughly } from './look.js'
 import { metres, speedOfSound } from './metres.js'
-import { MOST, Trouble, ask, openFilm } from './reader.js'
+import { MOST, Trouble, ask, here, openFilm, prepare } from './reader.js'
 import { Ring } from './ring.js'
 import { Round } from './round.js'
 import { canFilm, give } from './clip.js'
@@ -74,7 +74,8 @@ function make() {
     const top = $('h1, h2', panel)
     sill.side = !upright.matches
     const lid = now.name === 'nothing' ? 58 : 0 // an open lid needs room as well
-    sill.free = (upright.matches && top ? top.getBoundingClientRect().bottom - canvas.getBoundingClientRect().top + 14 : low.matches ? 14 : 84) + lid
+    // Above the lid stands the headline, in a wide window with some air (the still picture is made with the same share).
+    sill.free = (upright.matches && top ? Math.max(top.getBoundingClientRect().bottom - canvas.getBoundingClientRect().top + 14, canvas.clientWidth > 600 ? 0.33 * canvas.clientHeight : 0) : low.matches ? 14 : 84) + lid
     sill.resize()
   }
   if (flat()) paint()
@@ -140,8 +141,8 @@ const tagOf = b => labelOf(b).slice(0, canvas.clientWidth < 520 ? 2 : 3)
 const labelOf = b => { const far = b.distance && roughly(b.distance), wide = b.wide && roughly(b.wide), date = dateOf(b.date); return b.own ? [b.own, far ? `${far} ${say('away')}` : b.name, date] : far ? [far, wide ? say('awayWide', { wide }) : say('away'), date] : [b.name, date] }
 
 // The bursts of an evening, with distances for the cold that the visitor gave.
-function take(evening, bursts = evening.bursts) {
-  evening.bursts = bursts
+function take(evening, { bursts, noisy } = evening) {
+  evening.bursts = bursts; evening.noisy = noisy
   for (const b of bursts) for (const c of [b, ...b.choices ?? []]) if (c.delay != null) c.distance = c.delay * speedOfSound(evening.celsius)
 }
 function showEvening(evening, { quiet = false, keep = false } = {}) {
@@ -149,6 +150,7 @@ function showEvening(evening, { quiet = false, keep = false } = {}) {
   evening.shown = evening.bursts.map((b, i) => dress(b, i, evening)).filter(b => !evening.gone?.has(b.key) && !(b.maybe && evening.decided))
   line.show({ fresh: !keep, head: null, length: evening.length, wave: evening.wave ?? [], bangs: evening.bangs ?? [], bursts: evening.shown.map(b => ({ ...b, name: b.maybe ? say('spotMaybe', { t: b.time.toFixed(1) }) : say('spot', { name: b.own || b.name, t: b.time.toFixed(1), far: b.distance ? say('spotFar', { far: roughly(b.distance) }) : say('unknown') }) })) }, { quiet })
 }
+const tornText = torn => say('torn', { n: Math.max(1, Math.round(torn)) })
 const chosen = () => now.jar ?? now.evening?.shown?.[now.chosen]
 // A find that SkyJar is not sure of stands pale beside the others while the person decides, and nowhere else.
 // Answers with the new place of the burst that stood at `i`, or -1.
@@ -162,7 +164,7 @@ function decide(done, i) {
 function farText(b) {
   const deaf = now.jar ? null : now.evening?.deaf
   if (b.distance) return say(b.from === 'person' ? 'farPicked' : 'far', { far: capital(roughly(b.distance)), late: b.delay.toFixed(1) })
-  return now.jar ? '' : deaf === 'silent' ? say('farSilent') : deaf ? say('farStrange') : now.evening?.denied?.has(b.key) ? say('farDenied') : now.evening?.given ? say('farHeard') : b.choices?.length ? say('farNone') : say('farNoBang')
+  return now.jar ? '' : deaf === 'silent' ? say('farSilent') : deaf ? say('farStrange') : now.evening?.denied?.has(b.key) ? say('farDenied') : now.evening?.given ? say('farHeard') : now.evening?.noisy ? say('farNoisy') : b.choices?.length ? say('farNone') : say('farNoBang')
 }
 const sizeText = b => b.wide && b.high ? say('wideHigh', { wide: roughly(b.wide), high: roughly(b.high) }) : b.wide ? say('wide', { wide: roughly(b.wide) }) : b.high ? say('high', { high: roughly(b.high) }) : ''
 function tell(b) { $('#tell').textContent = b ? `${b.own || b.name}. ${farText(b)}` : '' }
@@ -214,7 +216,11 @@ function draw({ focus = true } = {}) {
     part: drawPart, tap: () => cinema(stage(now.evening.video), [head(say('tapHead')), h('p', { className: 'lead' }, say('tapText')), h('div', { className: 'go' }, button('main', say('tapGo'), () => now.tapped?.()))]),
     reading: drawReading, check: drawCheck, burst: drawBurst, ear: drawEar, exact: drawExact,
     done: () => drawDone(b), name: () => drawName(b), send: () => drawSend(b),
-    nothing: () => { const [title, text] = words.nothing[now.evening?.why?.why] ?? words.nothing.light; return [head(title), h('p', { className: 'lead' }, text), h('div', { className: 'go' }, button('main', say('nothingShow'), () => showOne()), openButton('second', 'another')), undoNote()] },
+    nothing: () => {
+      const { halted = null, torn, why } = now.evening, [title, text] = halted === null ? words.nothing[why?.why] ?? words.nothing.light : [say('stoppedHead'), halted < 0.5 ? say('stoppedEarly') : say('stoppedText', { n: Math.max(1, Math.round(halted)) })]
+      const mine = (look, does) => button(look, say('nothingShow'), does), show = () => showOne()
+      return [head(title), h('p', { className: 'lead' }, [torn ? tornText(torn) : '', text].filter(Boolean).join(' ')), h('div', { className: 'go' }, ...halted === null ? [mine('main', show), openButton('second', 'another')] : [button('main', say('goOn'), goOn), mine('second', show)]), undoNote()]
+    },
     trouble: () => { const [title, text] = words.trouble[now.why] ?? words.trouble.broken; return [head(title), h('p', { className: 'lead' }, text), h('div', { className: 'go' }, openButton('main', 'another'), before ? button('second', say(open(before.evening) ? 'backToFilm' : 'backToJars'), back) : now.why === 'example' ? null : button('second', say('example'), seeExample)), now.evening.made && !now.jar ? madeNote() : null] },
     guest: () => [head(b.own || say('guestHead')), h('p', { className: 'lead' }, [b.own ? `${b.name}.` : '', b.distance ? farText(b) : say('guestText'), sizeText(b)].filter(Boolean).join(' ')), h('div', { className: 'go' }, openButton('main', 'guestOwn'), soundButton()), h('div', { className: 'links' }, now.kept ? h('p', { className: 'made' }, say('guestKept')) : link('guestKeep', () => { shelf.put([{ ...b, id: `link/${Date.now()}` }]); now.kept = true; drawShelf(); draw({ focus: false }) })), flatNote()],
     kept: () => [head(b.own || b.name), h('p', { className: 'lead' }, [b.own ? `${b.name}.` : '', b.distance ? farText(b) : '', sizeText(b), dateOf(b.date) ? `${dateOf(b.date)}.` : ''].filter(Boolean).join(' ')), h('div', { className: 'go' }, button('main', say('send'), () => step('send'), {}, icon('send')), soundButton()), now.fix ? kinds(b) : null, h('div', { className: 'links' }, link(b.own ? 'rename' : 'name', () => step('name')), now.fix ? null : link('kind', fix), before ? backLink(before) : null, link('another', () => file.click())), flatNote()],
@@ -248,7 +254,7 @@ const showable = s => !['opening', 'reading', 'tap', 'trouble'].includes(s.name)
 function show(s) {
   if (!showable(s)) return false
   ++turn
-  if (['opening', 'reading', 'tap'].includes(now.name) && now.film) shut()
+  if (['opening', 'reading', 'tap'].includes(now.name) && now.film) { if (s.evening?.film === now.film) now.film.stop(); else shut() }
   rest()
   const { name, evening } = s, same = now.evening === evening && now.jar === s.jar && !!standing && !document.body.hasAttribute('data-cinema')
   Object.assign(now, { evening, chosen: s.chosen, jar: s.jar, kept: s.kept, link: s.link, undo: null })
@@ -354,6 +360,8 @@ function rest() { hush(); for (const t of waiting.splice(0)) clearTimeout(t); no
 // A phone may throw a page away and load it anew: then it says so.
 function remember(is) { try { if (is) sessionStorage.setItem('skyjar.film', '1'); else sessionStorage.removeItem('skyjar.film') } catch { /* then it does not know */ } }
 
+// How the film example.mp4 was made: zoomed in, on a warm evening, the ground below the picture.
+const EXAMPLE = { ground: 1.422, zoom: 1.7, celsius: 25 }
 // A new film takes the stage. What was there before stays until the new one has opened.
 function begin(made) {
   const mine = ++turn, busy = ['opening', 'reading', 'tap'].includes(now.name)
@@ -362,7 +370,7 @@ function begin(made) {
   rest()
   const video = h('video', { muted: true, playsInline: true, preload: 'auto', tabIndex: -1, 'aria-hidden': 'true' })
   video.setAttribute('muted', ''); video.setAttribute('playsinline', '')
-  now.evening = { made, key: 'example', date: null, film: null, video, own: new Map(), rings: new Map(), gone: new Set(), yes: new Set(), denied: new Set(), taps: [], view: { width: 320, height: 180, angle: 64, zoom: 1, ground: null }, celsius: made ? -5 : 5, bursts: [], shown: [], length: 10 }
+  now.evening = { made, key: 'example', date: null, film: null, video, own: new Map(), rings: new Map(), gone: new Set(), yes: new Set(), denied: new Set(), taps: [], view: { width: 320, height: 180, angle: 64, zoom: made ? EXAMPLE.zoom : 1, ground: null }, celsius: made ? EXAMPLE.celsius : 5, bursts: [], shown: [], length: 10 }
   now.jar = null; now.chosen = -1; now.undo = null; now.anew = false
   line.choose(-1)
   line.show({ fresh: true, head: null, length: 10, wave: [], bangs: [], bursts: [] })
@@ -390,7 +398,7 @@ async function seeExample() {
     if (mine !== turn) return
     far.textContent = ''
     await load(new File(parts, 'example.mp4', { type: 'video/mp4' }), mine)
-  } catch { if (mine === turn) fail(new Trouble('example')) }
+  } catch { if (mine === turn) fail(new Trouble(here ? 'example' : 'offline')) }
 }
 async function load(f, mine) {
   const { evening } = now
@@ -426,7 +434,7 @@ function drawPart() {
   const show = () => { const from = Number(range.value); now.from = from; label.textContent = say('partLabel', { a: clock(from), b: clock(Math.min(film.length, from + MOST)) }); range.setAttribute('aria-valuetext', label.textContent); video.pause(); video.currentTime = from + 0.01 }
   const range = h('input', { type: 'range', min: 0, max: Math.max(1, top), step: 1, value: now.from ?? 0, 'aria-labelledby': 'part-label', oninput: show })
   setTimeout(show)
-  return cinema([stage(video), range], [head(say('partHead')), h('p', { className: 'lead' }, say('partText', { long: clock(film.length) })), label, h('div', { className: 'go' }, button('main', say('partGo'), () => { const mine = ++turn, { from } = now; steps.on(); now.evening = fresh(now.evening); readPart(from, Math.min(film.length, from + MOST), mine).catch(e => { if (mine === turn) fail(e) }) }), openButton('second', 'another'))])
+  return cinema([stage(video), range], [head(say('partHead')), h('p', { className: 'lead' }, say('partText', { long: clock(film.length) })), label, h('div', { className: 'go' }, button('main', say('partGo'), () => readNow(now.from, Math.min(film.length, now.from + MOST))), openButton('second', 'another'))])
 }
 
 // ---- reading ----
@@ -437,10 +445,13 @@ function drawReading() {
   return cinema(frame, [head(say('hearing')), h('p', { className: 'lead', id: 'how-far' }, ' '), h('p', { className: 'made', id: 'deaf' }, say('readingTap')), h('div', { className: 'go' }, button('second', say('stop'), () => now.film?.stop(), { id: 'stop' }))])
 }
 // Another minute of the same film is another evening, with the same film.
-const fresh = old => ({ ...old, kept: false, decided: false, own: new Map(), rings: new Map(), gone: new Set(), yes: new Set(), denied: new Set(), taps: [], bursts: [], shown: [], still: null, picked: false, given: false, view: { ...old.view } })
+const fresh = old => ({ ...old, halted: null, torn: 0, kept: false, decided: false, own: new Map(), rings: new Map(), gone: new Set(), yes: new Set(), denied: new Set(), taps: [], bursts: [], shown: [], still: null, picked: false, given: false, view: { ...old.view } })
+function readNow(from, to) { const mine = ++turn; steps.on(); now.evening = fresh(now.evening); readPart(from, to, mine).catch(e => { if (mine === turn) fail(e) }) }
+// "Stop here" came too early: the same part of the film once more.
+const goOn = () => readNow(now.evening.from ?? 0, now.evening.to)
 async function readPart(from, to, mine) {
   const { film, evening } = now, length = to - from
-  evening.from = from; evening.length = length
+  evening.from = from; evening.to = to; evening.length = length
   evening.key = evening.key.replace(/^(film-\d+-\d+).*$/, from ? `$1-${from}` : '$1')
   go('reading')
   // The screen stays on while the phone works.
@@ -450,8 +461,12 @@ async function readPart(from, to, mine) {
 async function reading(from, to, mine) {
   const { film, evening } = now, length = to - from
   line.show({ fresh: true, length, wave: [], bangs: [], bursts: [], head: 0 })
-  const heard = await film.listen(from, to)
+  const late = setTimeout(() => { if (mine === turn && !here) $('#how-far').textContent = say('helper') }, 2500)
+  await film.free()
+  if (mine !== turn) return clearTimeout(late)
+  const heard = await film.listen(from, to).finally(() => clearTimeout(late))
   if (mine !== turn) return
+  if (film.halt) { evening.halted = 0; return none() }
   Object.assign(evening, { wave: heard?.wave ?? [], bangs: heard?.bangs ?? [], deaf: film.deaf })
   line.show({ wave: evening.wave, bangs: evening.bangs })
   const title = $('h2', panel), far = $('#how-far')
@@ -525,9 +540,11 @@ function fly(b, from, land) {
 async function finish(answer, mine) {
   const { evening, film } = now
   now.mark = null
-  if (film.halt && answer.until > 0) evening.length = Math.max(1, Math.min(evening.length, answer.until + 0.2))
+  if (film.halt) evening.halted = Math.max(0, answer.until)
+  else if (answer.until > 0 && evening.length - answer.until > 1.5) evening.torn = answer.until // the file ends long before the film
+  if (evening.torn || (film.halt && answer.bursts.length)) evening.length = Math.max(1, Math.min(evening.length, answer.until + 0.2))
   evening.why = answer.why
-  take(evening, answer.bursts)
+  take(evening, answer)
   const less = small(evening.bursts, Math.max(evening.view.width, evening.view.height)); evening.many = less.many
   for (const b of less) evening.gone.add(keyOf(b))
   if (evening.taps.length) { const h2 = $('h2', panel); if (h2) h2.textContent = say('measuring') }
@@ -538,7 +555,7 @@ async function finish(answer, mine) {
     if (look) last = await addLook(look, false)
     if (mine !== turn) return
   }
-  if (evening.made && evening.view.ground === null) evening.view.ground = groundOfExample(evening.view)
+  if (evening.made && evening.view.ground === null) evening.view.ground = EXAMPLE.ground * evening.view.height
   showEvening(evening, { keep: true })
   if (!evening.shown.length) return none()
   startCheck(last >= 0 ? evening.shown.findIndex(b => b.at === last) : finest(), last < 0)
@@ -556,17 +573,16 @@ async function lookAt(time, x, y, r = 0) {
 // Takes the last look into the evening. Answers with its place in the list of the finder.
 async function addLook(look, sure) {
   const { evening } = now, answer = await ask({ do: 'add' })
-  take(evening, answer.bursts)
+  take(evening, answer)
   const b = evening.bursts[answer.at], key = keyOf(b)
   evening.gone.delete(key); evening.yes.add(key)
   // The finder has seen it as well: then only the ring of the person counts more.
   if (answer.same && sure) evening.rings.set(key, { x: look.x, y: look.y, radius: look.radius, radiusSure: 1, colours: look.colours })
   return answer.at
 }
-const groundOfExample = view => now.example ? now.example.view.ground / now.example.view.height * view.height : null
 function finest() {
   let best = 0, most = -1
-  now.evening.shown.forEach((b, i) => { const points = (b.distance ? 1 : 0) + b.radius / 50 + b.kindSure * 0.5 + (b.kind === 'willow' ? 0.4 : b.kind === 'ring' ? 0.2 : 0) - (b.maybe ? 9 : 0); if (points > most) { most = points; best = i } })
+  now.evening.shown.forEach((b, i) => { const points = (b.distance ? 4 : 0) + b.radius / 50 + b.kindSure * 0.5 + (b.kind === 'willow' ? 0.4 : b.kind === 'ring' ? 0.2 : 0) - (b.maybe ? 9 : 0); if (points > most) { most = points; best = i } })
   return best
 }
 // Nothing is left in this film: an open jar waits. What the shelf had from it goes as well.
@@ -603,15 +619,16 @@ function drawCheck() {
   if (keep) keep.id = 'keep'
   return cinema([frame, h('div', { className: 'under' }, h('p', { id: 'which' }), h('div', { className: 'links' }, link('checkWrong', stay(notOne)), link('checkRing', stay(() => showOne(chosen()))), keep))], [
     head(n ? say(evening.many ? 'checkMany' : 'checkHead', { n }) : say('checkMaybeHead', { n: pale })),
-    h('p', { className: 'lead' }, [evening.why?.why === 'shaky' ? say('checkShaky') : evening.many && n ? say('checkMore') : '', n ? say('checkText', { n }) : say('checkMaybeText', { n: pale }), n && pale ? say('checkPale', { n: pale }) : ''].filter(Boolean).join(' ')),
+    // Right after a burst was taken away, the way back stands where the eye is, not below the screen.
+    undoNote() ?? h('p', { className: 'lead' }, [evening.torn ? tornText(evening.torn) : '', evening.why?.why === 'shaky' ? say('checkShaky') : evening.many && n ? say('checkMore') : '', n ? say('checkText', { n }) : say('checkMaybeText', { n: pale }), n && pale ? say('checkPale', { n: pale }) : ''].filter(Boolean).join(' ')),
     h('div', { className: 'go' }, n ? button('main', say(hears ? 'checkFar' : 'checkFill', { n }), fill, {}, hears ? icon('loud') : null) : button('main', say('checkKeep'), stay(keepOne)), button('second', say('checkMissing'), stay(() => showOne()))),
-    undoNote() ?? (n + pale > 2 ? h('div', { className: 'links' }, link('checkNone', () => takeAway(evening.shown))) : null),
+    n + pale > 2 || evening.halted ? h('div', { className: 'links' }, evening.halted ? link('goOn', goOn) : null, n + pale > 2 ? link('checkNone', () => takeAway(evening.shown)) : null) : null,
   ])
 }
 // One burst of the evening, round and round, with a ring around it. A tour shows all of them in turn.
-function watch(i) {
+function watch(i, tour = false) {
   const { evening, ring } = now, from = evening.from ?? 0, k = evening.view.width
-  if (i !== now.chosen) now.before = now.chosen
+  now.before = tour && i !== now.chosen ? now.chosen : null
   now.chosen = i; now.since = performance.now()
   const b = chosen()
   if (!b) return
@@ -619,13 +636,17 @@ function watch(i) {
   $('#which').textContent = b.maybe ? say('checkMaybe', { t: b.time.toFixed(1) }) : say('checkWhich', { name: b.name, t: b.time.toFixed(1) })
   const keep = $('#keep'); if (keep) keep.style.visibility = b.maybe ? '' : 'hidden' // the other two stay at their places
   round.each = t => { const [, sx, sy] = shiftAt(evening, t - from); ring.set({ x: (b.x + sx) / k, y: (b.y + sy) / k, r: Math.max(0.02, b.radius * 1.1 / k) }) }
-  round.over = n => { if (now.tour && n > 1 && evening.shown.length > 1) watch((now.chosen + 1) % evening.shown.length) }
+  round.over = n => { if (now.tour && n > 1 && evening.shown.length > 1) watch((now.chosen + 1) % evening.shown.length, true) }
   round.play(from + Math.max(0, b.time - 0.35), from + Math.min(evening.length, b.time + 1.5), from + Math.min(evening.length, b.time + 0.45))
 }
 // The burst that was meant: the tour may have gone on in the very moment of the tap.
 const meant = () => now.before !== null && performance.now() - now.since < 350 ? now.before : now.chosen
 // "Not a burst": this one goes, and one tap brings it back.
-function notOne() { const i = meant(); takeAway([now.evening.shown[i]], i) }
+function notOne() {
+  const i = meant(), t = performance.now()
+  if (t - (now.took ?? -1e9) < 500) return // a finger that taps twice means one burst
+  now.took = t; takeAway([now.evening.shown[i]], i)
+}
 // "Keep it": a pale one counts from now on.
 function keepOne() {
   const { evening } = now, i = meant(), b = evening.shown[i]
@@ -648,16 +669,22 @@ async function fill() {
   const { evening, film } = now, mine = ++turn
   if (film.sound) speaker()
   now.undo = null; round.stop()
-  for (const key of [...evening.gone]) {
-    const i = evening.bursts.findIndex(b => keyOf(b) === key)
-    if (i < 0) { evening.gone.delete(key); continue }
-    const answer = await ask({ do: 'drop', burst: i })
+  const none = evening.bursts.map((_, i) => i).filter(i => evening.gone.has(keyOf(evening.bursts[i])))
+  if (none.length) {
+    const answer = await ask({ do: 'drop', bursts: none })
     if (mine !== turn) return
-    take(evening, answer.bursts); evening.gone.delete(key)
+    take(evening, answer)
   }
+  evening.gone.clear()
   evening.decided = true
   showEvening(evening, { quiet: true, keep: true })
-  if (film.sound && !evening.picked && !evening.given && evening.bangs?.length) { const i = clearest(evening.shown.map(b => evening.bursts[b.at]), { length: evening.length }); if (i >= 0) return startEar(i) }
+  if (film.sound && !evening.picked && !evening.given && evening.bangs?.length) {
+    // A burst without a distance needs the ear most, if one of the bangs after it sounds like its own.
+    const all = evening.shown.map(b => evening.bursts[b.at]), { length } = evening, known = evening.shown.flatMap((b, i) => b.distance || !(b.choices?.[0]?.like > 0.5) ? [i] : [])
+    let i = known.length < all.length ? clearest(all, { skip: known, length }) : -1
+    if (i < 0) i = clearest(all, { length })
+    if (i >= 0) return startEar(i)
+  }
   finished()
 }
 
@@ -758,7 +785,7 @@ function drawEar() {
     now.loop.stop()
     const answer = await ask({ do: 'pick', burst: evening.shown[i].at, delay: ear.delay })
     if (mine !== turn) return
-    take(evening, answer.bursts); evening.picked = true; evening.given = false; evening.denied.delete(evening.shown[i].key)
+    take(evening, answer); evening.picked = true; evening.given = false; evening.denied.delete(evening.shown[i].key)
     line.pull(); showEvening(evening, { keep: true }); finished(i)
   }
   const other = () => { ear.n = (ear.n + 1) % ear.tries.length; ear.delay = ear.tries[ear.n]; line.delay = ear.delay; now.loop.move(ear.delay); earFar() }
@@ -766,16 +793,16 @@ function drawEar() {
   function nobody() {
     now.loop?.stop(); line.pull(); ++turn
     const mine = evening.shown[ear.i]
-    if (mine.distance) { evening.denied.add(mine.key); showEvening(evening, { quiet: true, keep: true }); return finished(ear.i) }
+    if (mine.distance) { evening.denied.add(mine.key); showEvening(evening, { quiet: true, keep: true }); return finished(evening.shown.some(b => b.distance) ? undefined : ear.i) }
     const next = clearest(evening.shown.map(b => evening.bursts[b.at]), { skip: ear.asked, length: evening.length })
     if (next >= 0 && ear.asked.length < 2 && !evening.picked && !evening.shown.some(b => b.distance)) return startEar(next, { second: true })
     if (!evening.shown.some(b => b.distance)) evening.given = true
-    showEvening(evening, { quiet: true, keep: true }); finished(ear.i)
+    showEvening(evening, { quiet: true, keep: true }); finished(evening.shown.some(b => b.distance) ? undefined : ear.i)
   }
   setTimeout(earFar)
   $('#tell').textContent = say('earHint')
   return cinema(stage(h('canvas', { id: 'loop' }), h('p', { id: 'ear-wait', className: 'over' }, say('earWait'))), [
-    head(say('earHead')), h('p', { className: 'lead' }, say(ear.second ? 'earSecond' : ear.sure ? 'earSure' : 'earText')),
+    head(say('earHead')), h('p', { className: 'lead' }, say(ear.second ? 'earSecond' : ear.sure ? 'earSure' : evening.noisy ? 'earNoisy' : 'earText')),
     h('p', { className: 'far', id: 'ear-far', 'aria-live': 'polite' }),
     h('div', { className: 'go' }, button('main', say('earFits'), fit, { disabled: !ear.ready, id: 'fits' }), ear.tries.length > 1 ? button('second', say('earNext'), other, { disabled: !ear.ready }) : null),
     h('div', { className: 'links' }, link('earNone', nobody)),
@@ -958,7 +985,7 @@ async function start() {
     if (early) openFile(early)
     else if (hash === '#example') { history.replaceState(history.state, '', location.pathname + location.search); seeExample() }
   }
-  const glass = glaze()
+  const glass = Promise.race([prepare().catch(() => 0), new Promise(done => setTimeout(done, 5000))]).then(glaze)
   await example
   if (now.evening === home && !CINEMA.includes(now.name)) showExampleJars(now.name === 'example' && !calm)
   await glass
@@ -967,4 +994,5 @@ async function start() {
 start()
 // The copy for days without a connection is made last, and not where somebody saves data.
 if ('serviceWorker' in navigator && location.protocol === 'https:' && !navigator.connection?.saveData) addEventListener('load', () => setTimeout(() => navigator.serviceWorker.register('sw.js'), 4000))
+addEventListener('online', () => prepare().catch(() => 0))
 window.skyjar = { now, line, steps, choose, openFile, tested, get sill() { return sill } }

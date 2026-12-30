@@ -994,6 +994,6 @@ async function start() {
 }
 start()
 // The copy for days without a connection is made last, and not where somebody saves data.
-if ('serviceWorker' in navigator && location.protocol === 'https:' && !navigator.connection?.saveData) addEventListener('load', () => setTimeout(() => navigator.serviceWorker.register('sw.js'), 4000))
+if ('serviceWorker' in navigator && location.protocol === 'https:' && !navigator.connection?.saveData) addEventListener('load', () => setTimeout(() => navigator.serviceWorker.register('sw.js').catch(() => {}), 4000)) // a browser may refuse it: then the page only needs the internet
 addEventListener('online', () => prepare().catch(() => 0))
 window.skyjar = { now, line, steps, choose, openFile, tested, get sill() { return sill } }

@@ -97,6 +97,14 @@ export const words = {
   checkMany: 'SkyJar picked {n} bursts',
   checkMore: 'It saw more, these stand out.',
   checkText: { one: 'Is it wrong? Take it away. Is one missing? Show it.', other: 'Is one wrong? Take it away. Is one missing? Show it.' },
+  // SkyJar is not sure of these. They stand pale on the time line until a person keeps them.
+  checkPale: { one: 'The pale one is only a guess: keep it if it is real.', other: 'The pale ones are only guesses: keep the real ones.' },
+  checkMaybeHead: { one: 'Maybe 1 burst', other: 'Maybe {n} bursts' },
+  checkMaybeText: { one: 'SkyJar is not sure. If it is a burst, keep it.', other: 'SkyJar is not sure of any of them. Keep the real ones.' },
+  checkMaybe: 'Maybe a burst at {t} seconds. Keep it?',
+  checkKeep: 'Keep it',
+  checkKept: '{name} counts now.',
+  spotMaybe: 'Maybe a burst at {t} seconds',
   checkShaky: 'The phone was swinging, so look closely.',
   checkWhich: '{name} at {t} seconds',
   checkWrong: 'Not a burst',
@@ -217,7 +225,7 @@ export const words = {
     'Width and height are rounded and say "about". Nobody knows the lens of every phone.',
   ],
   testHead: 'How it was tested',
-  test: 'Nobody has tried it with a real film of a firework yet. All tests ran with evenings that a computer program made: rockets with wind, smoke, shaking hands, voices and echoes. In {evenings} evenings that it had never seen, {right} of {numbers} distances that it gave without asking were right, within five percent or 15 metres. In about half of the evenings it had to ask for your ear. If your real evening goes wrong, please say so on GitHub.',
+  test: 'It was tried on films of four real fireworks that it had never seen. It found about 7 of 10 clear bursts, and about 8 of 10 that it was sure of were real. That is why it asks you. Nobody has measured the distances there, so those were tested with evenings that a computer program made: in {evenings} of them, {right} of {numbers} distances that it gave without asking were right, within five percent or 15 metres. In about half of these evenings it had to ask for your ear. Nobody has used it on a real evening yet. If yours goes wrong, please say so on GitHub.',
   privacyHead: 'Where your film goes',
   privacy: 'Nowhere. The film is read inside your browser and is never sent to anybody. The shelf keeps some numbers for each jar on this device, not the film. There is no account, and nobody counts you.',
 
@@ -225,7 +233,7 @@ export const words = {
   code: 'The code on GitHub',
   more: 'More free apps',
 }
-export const tested = { evenings: 134, right: 224, numbers: 232 }
+export const tested = { evenings: 136, right: 247, numbers: 255 }
 
 export function say(key, values = {}) {
   let text = key.split('.').reduce((o, k) => o?.[k], words) ?? key

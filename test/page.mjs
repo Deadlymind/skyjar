@@ -11,7 +11,7 @@ import { heights } from '../src/heights.js'
 import { lookAt } from '../src/tapped.js'
 import { watchLight } from '../src/why.js'
 import { words } from '../src/words.js'
-import { small } from '../src/worth.js'
+import { REAL, small } from '../src/worth.js'
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..'), read = file => readFileSync(path.join(root, file), 'utf8')
 for (const tool of ['tools/page.mjs', 'tools/offline.mjs']) console.log(execFileSync(process.execPath, [path.join(root, tool), '--check'], { encoding: 'utf8' }).trim())
@@ -27,6 +27,10 @@ const many = Array.from({ length: 30 }, (_, i) => burst(i * 1.5, 18 + i % 7)), l
 assert.equal(many.length - less.size, 12); assert.ok(less.many)
 const sky = burst(3, 160), own = burst(5, 2, { tapped: true }), some = [burst(1, 20), sky, own]
 assert.ok(small(some, 320).has(sky)); assert.ok(!small(some, 320).has(own))
+
+// Finds that are not sure are the last to get a place, however large they are, and never push a sure one out.
+const guess = Array.from({ length: 6 }, (_, i) => burst(60 + i * 3, 60, { sure: REAL - 0.1 })), both = small([...guess, ...many.slice(0, 10)], 320)
+assert.equal(both.size, 4); assert.ok([...both].every(b => b.sure < REAL)); assert.ok(!both.many, 'only sure ones count as "it saw more"')
 
 // The ear gets the clearest burst first, and another one when it is asked again.
 const show = [burst(1, 12), burst(6, 40), burst(12, 25)].map(b => ({ ...b, choices: [{ delay: 1, force: 1, like: 1, share: 0.5 }] })), first = clearest(show, { length: 20 })

@@ -32,10 +32,8 @@ export function handle(m) {
       answer = answer.add(look)
       return { ...plain(answer), at: answer.bursts.findIndex(b => b.tapped && b.time === look.time) }
     }
-    case 'drop': // one that is none
-      if (!answer.drop) return { ...plain(answer), stays: true }
-      answer = answer.drop(m.burst); return plain(answer)
-    case 'pick': answer = answer.pick(answer.bursts[m.burst], m.delay); return plain(answer)
+    case 'drop': answer = answer.drop(m.burst); return plain(answer) // one that is none
+    case 'pick': answer = answer.pick(m.burst, m.delay); return plain(answer)
   }
 }
 

@@ -239,6 +239,7 @@ export class Line {
         g.strokeStyle = 'rgba(242,244,255,0.9)'; g.lineWidth = 1.5
         g.beginPath(); g.arc(x, y, size * 1.22, 0, TURN); g.stroke()
       }
+      if (b.maybe) g.globalAlpha *= 0.4 // only a guess
       flower(g, x, y, size * (on ? 1.08 : 1), b, t)
       g.restore()
     }

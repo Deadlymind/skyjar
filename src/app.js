@@ -15,7 +15,7 @@ import { shelf } from './shelf.js'
 import { hush, piece, playBang, speaker } from './speaker.js'
 import { Steps } from './steps.js'
 import { capital, say, tested, words } from './words.js'
-import { small } from './worth.js'
+import { REAL, small } from './worth.js'
 
 const $ = (q, from = document) => from.querySelector(q)
 const h = (tag, props = {}, ...kids) => { const e = document.createElement(tag); for (const [k, v] of Object.entries(props)) { if (v === undefined || v === null) continue; if (k.startsWith('on')) e.addEventListener(k.slice(2), v); else if (k in e && k !== 'list') e[k] = v; else e.setAttribute(k, v) } e.append(...kids.flat().filter(x => x !== null && x !== undefined && x !== false)); return e }
@@ -123,8 +123,8 @@ const keyOf = b => Math.round(b.time * 100) + Math.round(b.x) / 1000
 export function dress(burst, at, evening) {
   const key = keyOf(burst), own = evening.own?.get(key) ?? {}, ring = evening.rings?.get(key)
   if (ring) burst = { ...burst, ...ring } // a person has pulled the ring
-  const { colors, names } = inksOf(burst.colours), kind = own.kind ?? burst.kind, { view } = evening, far = known(burst, evening) && !evening.denied?.has(key)
-  const b = { ...burst, at, key, kind, colors, names, name: nameFor(names, kind), own: own.name ?? '', seed: Math.round(burst.time * 1000) + 1, up: 1 - burst.y / view.height, delay: far ? burst.delay : null, distance: far ? burst.distance : null, wide: null, high: null }
+  const { colors, names } = inksOf(burst.colours), kind = own.kind ?? burst.kind, { view } = evening, maybe = burst.sure < REAL && !burst.tapped && !evening.yes?.has(key), far = !maybe && known(burst, evening) && !evening.denied?.has(key)
+  const b = { ...burst, at, key, maybe, kind, colors, names, name: nameFor(names, kind), own: own.name ?? '', seed: Math.round(burst.time * 1000) + 1, up: 1 - burst.y / view.height, delay: far ? burst.delay : null, distance: far ? burst.distance : null, wide: null, high: null }
   if (far) {
     const size = metres(burst, burst.distance, view)
     if (burst.radiusSure >= 0.7) b.wide = size.wide
@@ -146,10 +146,17 @@ function take(evening, bursts = evening.bursts) {
 }
 function showEvening(evening, { quiet = false, keep = false } = {}) {
   now.evening = evening
-  evening.shown = evening.bursts.map((b, i) => dress(b, i, evening)).filter(b => !evening.gone?.has(b.key))
-  line.show({ fresh: !keep, head: null, length: evening.length, wave: evening.wave ?? [], bangs: evening.bangs ?? [], bursts: evening.shown.map(b => ({ ...b, name: say('spot', { name: b.own || b.name, t: b.time.toFixed(1), far: b.distance ? say('spotFar', { far: roughly(b.distance) }) : say('unknown') }) })) }, { quiet })
+  evening.shown = evening.bursts.map((b, i) => dress(b, i, evening)).filter(b => !evening.gone?.has(b.key) && !(b.maybe && evening.decided))
+  line.show({ fresh: !keep, head: null, length: evening.length, wave: evening.wave ?? [], bangs: evening.bangs ?? [], bursts: evening.shown.map(b => ({ ...b, name: b.maybe ? say('spotMaybe', { t: b.time.toFixed(1) }) : say('spot', { name: b.own || b.name, t: b.time.toFixed(1), far: b.distance ? say('spotFar', { far: roughly(b.distance) }) : say('unknown') }) })) }, { quiet })
 }
 const chosen = () => now.jar ?? now.evening?.shown?.[now.chosen]
+// A find that SkyJar is not sure of stands pale beside the others while the person decides, and nowhere else.
+// Answers with the new place of the burst that stood at `i`, or -1.
+function decide(done, i) {
+  const { evening } = now, key = evening.shown[i]?.key
+  if (!!evening.decided !== done) { evening.decided = done; showEvening(evening, { quiet: true, keep: true }) }
+  return evening.shown.findIndex(b => b.key === key)
+}
 
 // The words for one jar: how far, how large.
 function farText(b) {
@@ -233,9 +240,10 @@ const isDone = s => s.name === 'done' && s.evening === now.evening && !s.jar
 const step = (name, more) => { steps.on(); go(name, more) }
 const back = () => { if (steps.at) history.back(); else { showExampleJars(); go('example') } }
 addEventListener('keydown', e => { if (e.key === 'Escape' && !e.defaultPrevented && ['burst', 'ear', 'exact', 'name', 'send', 'kept'].includes(now.name)) back() })
-const save = () => ({ name: now.name, evening: now.evening, chosen: now.chosen, jar: now.jar, fixing: now.fixing, from: now.from, i: now.ear?.i, kept: now.kept, link: now.link })
+const save = () => ({ name: now.name, evening: now.evening, chosen: now.chosen, key: now.evening?.shown?.[now.chosen]?.key, jar: now.jar, fixing: now.fixing, from: now.from, i: now.ear?.i, kept: now.kept, link: now.link })
 const NEED = ['part', 'check', 'nothing', 'burst', 'ear', 'exact'] // without the film only the jars can be shown
-const showable = s => !['opening', 'reading', 'tap', 'trouble'].includes(s.name) && !(NEED.includes(s.name) && !open(s.evening) && !s.evening?.shown?.length)
+const real = evening => !!evening?.shown?.some(b => !b.maybe) // something for a jar
+const showable = s => !['opening', 'reading', 'tap', 'trouble'].includes(s.name) && !(NEED.includes(s.name) && !open(s.evening) && !real(s.evening)) && !(['done', 'name', 'send'].includes(s.name) && !s.jar && !real(s.evening))
 // Shows a step again. Whatever runs just now ends.
 function show(s) {
   if (!showable(s)) return false
@@ -247,8 +255,9 @@ function show(s) {
   if (name === 'example') { if (!same) showExampleJars(); go(name) }
   else if (s.jar) { if (same) go(name); else openJar(s.jar, name) }
   else {
+    evening.decided = !['part', 'check', 'nothing', 'burst'].includes(name) || !open(evening)
     if (evening.shown.length) showEvening(evening, { quiet: true, keep: true })
-    const i = now.chosen = Math.max(0, Math.min(s.chosen, evening.shown.length - 1))
+    const at = evening.shown.findIndex(b => b.key === s.key), i = now.chosen = at < 0 ? Math.max(0, Math.min(s.chosen, evening.shown.length - 1)) : at
     if (NEED.includes(name) && !open(evening)) finished(i, 'done')
     else if (name === 'part') go(name, { from: s.from })
     else if (name === 'check') startCheck(i)
@@ -353,7 +362,7 @@ function begin(made) {
   rest()
   const video = h('video', { muted: true, playsInline: true, preload: 'auto', tabIndex: -1, 'aria-hidden': 'true' })
   video.setAttribute('muted', ''); video.setAttribute('playsinline', '')
-  now.evening = { made, key: 'example', date: null, film: null, video, own: new Map(), rings: new Map(), gone: new Set(), denied: new Set(), taps: [], view: { width: 320, height: 180, angle: 64, zoom: 1, ground: null }, celsius: made ? -5 : 5, bursts: [], shown: [], length: 10 }
+  now.evening = { made, key: 'example', date: null, film: null, video, own: new Map(), rings: new Map(), gone: new Set(), yes: new Set(), denied: new Set(), taps: [], view: { width: 320, height: 180, angle: 64, zoom: 1, ground: null }, celsius: made ? -5 : 5, bursts: [], shown: [], length: 10 }
   now.jar = null; now.chosen = -1; now.undo = null; now.anew = false
   line.choose(-1)
   line.show({ fresh: true, head: null, length: 10, wave: [], bangs: [], bursts: [] })
@@ -428,7 +437,7 @@ function drawReading() {
   return cinema(frame, [head(say('hearing')), h('p', { className: 'lead', id: 'how-far' }, ' '), h('p', { className: 'made', id: 'deaf' }, say('readingTap')), h('div', { className: 'go' }, button('second', say('stop'), () => now.film?.stop(), { id: 'stop' }))])
 }
 // Another minute of the same film is another evening, with the same film.
-const fresh = old => ({ ...old, kept: false, own: new Map(), rings: new Map(), gone: new Set(), denied: new Set(), taps: [], bursts: [], shown: [], still: null, picked: false, given: false, view: { ...old.view } })
+const fresh = old => ({ ...old, kept: false, decided: false, own: new Map(), rings: new Map(), gone: new Set(), yes: new Set(), denied: new Set(), taps: [], bursts: [], shown: [], still: null, picked: false, given: false, view: { ...old.view } })
 async function readPart(from, to, mine) {
   const { film, evening } = now, length = to - from
   evening.from = from; evening.length = length
@@ -469,7 +478,7 @@ async function reading(from, to, mine) {
       said = t
       paces.push([t, time]); if (paces.length > 24) paces.shift() // the last seven seconds
       const [t0, time0] = paces[0], pace = (time - time0) / Math.max(0.5, (t - t0) / 1000), left = Math.ceil((length - time) / Math.max(0.05, pace))
-      const n = worthy(live).length
+      const n = worthy(live).filter(b => !b.maybe).length
       far.textContent = [n ? say('readingFound', { n }) : '', time > 1.5 ? left > 2 ? say('toGo', { s: left > 20 ? Math.ceil(left / 5) * 5 : left }) : say('nearly') : ''].filter(Boolean).map((s, i) => i ? s : capital(s)).join(', ')
     },
     news: list => { if (mine === turn) for (const n of list) arrive(n, live, evening) },
@@ -488,7 +497,7 @@ function arrive({ name, burst: raw }, live, evening) {
   const b = { ...dress({ ...raw, delay: null, from: null }, name, evening), key: name, landed: old?.landed }
   live.set(name, b)
   if (old) return flowers()
-  status(b.name)
+  status(b.maybe ? say('checkMaybeHead', { n: 1 }) : b.name)
   const place = placeInFilm(raw, evening), land = () => { const l = live.get(name); if (l) { l.landed = true; flowers() } }
   if (calm || !place) land()
   else fly(b, place, land)
@@ -549,7 +558,7 @@ async function addLook(look, sure) {
   const { evening } = now, answer = await ask({ do: 'add' })
   take(evening, answer.bursts)
   const b = evening.bursts[answer.at], key = keyOf(b)
-  evening.gone.delete(key)
+  evening.gone.delete(key); evening.yes.add(key)
   // The finder has seen it as well: then only the ring of the person counts more.
   if (answer.same && sure) evening.rings.set(key, { x: look.x, y: look.y, radius: look.radius, radiusSure: 1, colours: look.colours })
   return answer.at
@@ -557,13 +566,15 @@ async function addLook(look, sure) {
 const groundOfExample = view => now.example ? now.example.view.ground / now.example.view.height * view.height : null
 function finest() {
   let best = 0, most = -1
-  now.evening.shown.forEach((b, i) => { const points = (b.distance ? 1 : 0) + b.radius / 50 + b.kindSure * 0.5 + (b.kind === 'willow' ? 0.4 : b.kind === 'ring' ? 0.2 : 0); if (points > most) { most = points; best = i } })
+  now.evening.shown.forEach((b, i) => { const points = (b.distance ? 1 : 0) + b.radius / 50 + b.kindSure * 0.5 + (b.kind === 'willow' ? 0.4 : b.kind === 'ring' ? 0.2 : 0) - (b.maybe ? 9 : 0); if (points > most) { most = points; best = i } })
   return best
 }
 // Nothing is left in this film: an open jar waits. What the shelf had from it goes as well.
 function none() { const { evening } = now; now.chosen = -1; if (evening.kept) { shelf.put([], evening.key); drawShelf() } line.choose(-1); tell(null); clear(); go('nothing') }
 // The jars of the evening stand on the sill. A new step, unless it comes from the ear or from the history.
 function finished(i = finest(), name = '') {
+  i = decide(true, i); if (i < 0) i = finest()
+  if (!now.evening.shown.length) return startCheck(0)
   if (!name && !steps.back(isDone) && now.name !== 'ear') steps.on()
   now.chosen = i; now.jar = null
   keepAll()
@@ -578,21 +589,23 @@ function finished(i = finest(), name = '') {
 function keepAll() {
   const { evening } = now
   if (evening.made) return
-  evening.kept = shelf.put(evening.shown, evening.key); drawShelf()
+  evening.kept = shelf.put(evening.shown.filter(b => !b.maybe), evening.key); drawShelf()
 }
 
 // ---- are these the bursts? ----
-function startCheck(i, tour = false) { now.chosen = i; now.jar = null; now.tour = tour && !calm; now.before = null; line.show({ head: null }); go('check') }
+function startCheck(i, tour = false) { now.chosen = Math.max(0, decide(false, i)); now.jar = null; now.tour = tour && !calm; now.before = null; line.show({ head: null }); go('check') }
 function drawCheck() {
-  const { evening, film } = now, n = evening.shown.length, hears = film.sound && !evening.picked && !evening.given && evening.bangs?.length
+  const { evening, film } = now, n = evening.shown.filter(b => !b.maybe).length, pale = evening.shown.length - n, hears = film.sound && !evening.picked && !evening.given && evening.bangs?.length
   round.video = film.video
   const frame = stage(film.video); now.ring = new Ring(frame)
   setTimeout(() => { if (now.name === 'check') watch(now.chosen) })
-  const stay = f => () => { now.tour = false; f() }
-  return cinema([frame, h('div', { className: 'under' }, h('p', { id: 'which' }), h('div', { className: 'links' }, link('checkWrong', stay(notOne)), link('checkRing', stay(() => showOne(chosen())))))], [
-    head(say(evening.many ? 'checkMany' : 'checkHead', { n })), h('p', { className: 'lead' }, [evening.why?.why === 'shaky' ? say('checkShaky') : evening.many ? say('checkMore') : '', say('checkText', { n })].filter(Boolean).join(' ')),
-    h('div', { className: 'go' }, button('main', say(hears ? 'checkFar' : 'checkFill', { n }), fill, {}, hears ? icon('loud') : null), button('second', say('checkMissing'), stay(() => showOne()))),
-    undoNote() ?? (n > 2 ? h('div', { className: 'links' }, link('checkNone', () => takeAway(evening.shown))) : null),
+  const stay = f => () => { now.tour = false; f() }, keep = n && pale ? link('checkKeep', stay(keepOne)) : null
+  if (keep) keep.id = 'keep'
+  return cinema([frame, h('div', { className: 'under' }, h('p', { id: 'which' }), h('div', { className: 'links' }, link('checkWrong', stay(notOne)), link('checkRing', stay(() => showOne(chosen()))), keep))], [
+    head(n ? say(evening.many ? 'checkMany' : 'checkHead', { n }) : say('checkMaybeHead', { n: pale })),
+    h('p', { className: 'lead' }, [evening.why?.why === 'shaky' ? say('checkShaky') : evening.many && n ? say('checkMore') : '', n ? say('checkText', { n }) : say('checkMaybeText', { n: pale }), n && pale ? say('checkPale', { n: pale }) : ''].filter(Boolean).join(' ')),
+    h('div', { className: 'go' }, n ? button('main', say(hears ? 'checkFar' : 'checkFill', { n }), fill, {}, hears ? icon('loud') : null) : button('main', say('checkKeep'), stay(keepOne)), button('second', say('checkMissing'), stay(() => showOne()))),
+    undoNote() ?? (n + pale > 2 ? h('div', { className: 'links' }, link('checkNone', () => takeAway(evening.shown))) : null),
   ])
 }
 // One burst of the evening, round and round, with a ring around it. A tour shows all of them in turn.
@@ -603,17 +616,21 @@ function watch(i) {
   const b = chosen()
   if (!b) return
   line.choose(i); tell(b)
-  $('#which').textContent = say('checkWhich', { name: b.name, t: b.time.toFixed(1) })
+  $('#which').textContent = b.maybe ? say('checkMaybe', { t: b.time.toFixed(1) }) : say('checkWhich', { name: b.name, t: b.time.toFixed(1) })
+  const keep = $('#keep'); if (keep) keep.style.visibility = b.maybe ? '' : 'hidden' // the other two stay at their places
   round.each = t => { const [, sx, sy] = shiftAt(evening, t - from); ring.set({ x: (b.x + sx) / k, y: (b.y + sy) / k, r: Math.max(0.02, b.radius * 1.1 / k) }) }
   round.over = n => { if (now.tour && n > 1 && evening.shown.length > 1) watch((now.chosen + 1) % evening.shown.length) }
   round.play(from + Math.max(0, b.time - 0.35), from + Math.min(evening.length, b.time + 1.5), from + Math.min(evening.length, b.time + 0.45))
 }
+// The burst that was meant: the tour may have gone on in the very moment of the tap.
+const meant = () => now.before !== null && performance.now() - now.since < 350 ? now.before : now.chosen
 // "Not a burst": this one goes, and one tap brings it back.
-function notOne() {
-  const { evening } = now
-  // The tour may have gone on in the very moment of the tap.
-  const i = now.before !== null && performance.now() - now.since < 350 ? now.before : now.chosen
-  takeAway([evening.shown[i]], i)
+function notOne() { const i = meant(); takeAway([now.evening.shown[i]], i) }
+// "Keep it": a pale one counts from now on.
+function keepOne() {
+  const { evening } = now, i = meant(), b = evening.shown[i]
+  if (b?.maybe) { evening.yes.add(b.key); now.undo = null; showEvening(evening, { quiet: true, keep: true }); status(say('checkKept', { name: b.name })) }
+  startCheck(i)
 }
 function takeAway(bursts, i = 0) {
   const { evening } = now
@@ -636,8 +653,9 @@ async function fill() {
     if (i < 0) { evening.gone.delete(key); continue }
     const answer = await ask({ do: 'drop', burst: i })
     if (mine !== turn) return
-    if (!answer.stays) { take(evening, answer.bursts); evening.gone.delete(key) }
+    take(evening, answer.bursts); evening.gone.delete(key)
   }
+  evening.decided = true
   showEvening(evening, { quiet: true, keep: true })
   if (film.sound && !evening.picked && !evening.given && evening.bangs?.length) { const i = clearest(evening.shown.map(b => evening.bursts[b.at]), { length: evening.length }); if (i >= 0) return startEar(i) }
   finished()
@@ -692,7 +710,7 @@ function drawBurst() {
     if (mine !== turn) return
     if (!found) return wait(false)
     let i
-    if (fixing) { evening.rings.set(fixing.key, { x: found.x, y: found.y, radius: found.radius, radiusSure: 1, colours: found.colours }); i = fixing.at } else i = await addLook(found, true)
+    if (fixing) { evening.yes.add(fixing.key); evening.rings.set(fixing.key, { x: found.x, y: found.y, radius: found.radius, radiusSure: 1, colours: found.colours }); i = fixing.at } else i = await addLook(found, true)
     if (mine !== turn) return
     steps.back(s => ['check', 'nothing'].includes(s.name) && s.evening === evening)
     showEvening(evening, { keep: true }); startCheck(Math.max(0, evening.shown.findIndex(b => b.at === i)))
@@ -917,7 +935,7 @@ for (const n of ['dragover', 'drop', 'dragleave']) addEventListener(n, e => {
 })
 
 // ---- the example evening, ready at once ----
-const home = now.evening = now.example = { made: true, key: 'example', length: 10, view: { width: 320, height: 180, ground: null }, own: new Map(), rings: new Map(), gone: new Set(), denied: new Set(), bursts: [], shown: [] }
+const home = now.evening = now.example = { made: true, key: 'example', length: 10, view: { width: 320, height: 180, ground: null }, own: new Map(), rings: new Map(), gone: new Set(), yes: new Set(), denied: new Set(), bursts: [], shown: [] }
 const example = fetched(new URL('../example.json', import.meta.url)).then(b => Object.assign(home, JSON.parse(new TextDecoder().decode(b)))).catch(() => 0)
 function showExampleJars(lid = false) {
   Object.assign(now, { evening: home, jar: null, chosen: home.front ?? 0 })

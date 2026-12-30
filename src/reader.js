@@ -218,16 +218,27 @@ class Film {
     const { video } = this, k = Math.min(1, high / Math.min(this.wide, this.high)), width = Math.round(this.wide * k), height = Math.round(this.high * k), list = []
     const grab = (picture, time, turn = 0) => { if (list.length && time < list.at(-1).time + 0.024) return; const canvas = Object.assign(document.createElement('canvas'), { width, height }), g = canvas.getContext('2d', { alpha: false }); g.imageSmoothingQuality = 'high'; upright(g, picture, turn, width, height); list.push({ time, canvas }) }
     if (this.way) try { await take(this.file, this.info.video, this.way, from, to, (frame, time) => grab(frame, time, this.info.video.turn)); if (list.length) return list } catch (e) { console.info('The film is played instead:', e.message); list.length = 0 }
-    const byPicture = 'requestVideoFrameCallback' in HTMLVideoElement.prototype
+    let byPicture = 'requestVideoFrameCallback' in HTMLVideoElement.prototype
+    // Safari gives pictures only of a film that stands on the page: so it stands there for a moment, too small to be seen.
+    const away = !video.isConnected
+    if (away) { video.classList.add('beside'); document.body.append(video) }
     const there = once(video, ['seeked'], ['error'], 9000).catch(() => 0)
     video.pause(); video.currentTime = Math.max(0, from); await there
     await new Promise(done => {
-      const end = () => { clearTimeout(timer); video.removeEventListener('ended', end); video.pause(); done() }, timer = setTimeout(end, (to - from) * 2500 + 4000)
-      const next = () => { if (byPicture) video.requestVideoFrameCallback((_, m) => step(m.mediaTime)); else requestAnimationFrame(() => step(video.currentTime)) }
-      const step = time => { if (time >= from - 0.02) grab(video, time); if (time >= to || video.ended) return end(); next() }
+      const end = () => { over = true; clearTimeout(timer); video.removeEventListener('ended', end); video.pause(); done() }, timer = setTimeout(end, (to - from) * 2500 + 4000)
+      // No news of a picture for a while, though the film runs? Then the clock of the film has to do.
+      const next = () => {
+        if (!byPicture) return requestAnimationFrame(() => step(video.currentTime))
+        let came = false
+        video.requestVideoFrameCallback((_, m) => { if (!came) { came = true; step(m.mediaTime) } })
+        const start = video.currentTime; setTimeout(() => { if (over) return; if (!came && video.currentTime > start) { came = true; byPicture = false; step(video.currentTime) } else if (!came) { came = true; next() } }, 400)
+      }
+      let over = false
+      const step = time => { if (over) return; if (time >= from - 0.02) grab(video, time); if (time >= to || video.ended) return end(); next() }
       video.addEventListener('ended', end); video.playbackRate = 1; next()
       video.play().catch(end)
     })
+    if (away) { video.classList.remove('beside'); if (video.parentNode === document.body) video.remove() }
     return list
   }
   close() { this.closed = true; this.stop(); if (this.video.src === this.address) { this.video.pause(); this.video.removeAttribute('src'); this.video.load() } URL.revokeObjectURL(this.address) }

@@ -1,0 +1,37 @@
+// Runs unchanged in the short local probe and in hosted browser tests.
+export async function shelfJourney() {
+  const { linkOf, card } = await import('/src/share.js')
+  const { shelf } = await import('/src/shelf.js')
+  const item = { id: 'first', own: 'First', kind: 'ring', names: ['red'], colors: ['#ff0011'], seed: 18 }
+  const result = {}, $ = q => document.querySelector(q)
+  const pause = ms => new Promise(resolve => setTimeout(resolve, ms))
+  shelf.put([item])
+  shelf.changed()
+  $('.look').focus()
+  $('.look').click()
+  dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }))
+  for (let tries = 0; tries < 30 && skyjar.now.name === 'kept'; tries++) await pause(40)
+  result.focus = document.activeElement === $('.look')
+  $('.pane .link').click()
+  await pause(100)
+  result.undo = !!$('.undo button')
+  location.hash = new URL(await linkOf(item)).hash
+  for (let tries = 0; tries < 50 && skyjar.now.name !== 'guest'; tries++) await pause(40)
+  result.guest = skyjar.now.name === 'guest'
+  const original = Storage.prototype.setItem
+  Storage.prototype.setItem = () => { throw new DOMException('full', 'QuotaExceededError') }
+  try {
+    $('#words .links button').click()
+    await pause(100)
+    result.honest = !skyjar.now.kept && !!$('#words [data-rescue]') && !$('.pane')
+  } finally { Storage.prototype.setItem = original }
+  if (document.body.hasAttribute('data-flat')) {
+    const get = HTMLCanvasElement.prototype.getContext
+    let tries = 0
+    HTMLCanvasElement.prototype.getContext = function (name, ...args) { if (name.startsWith('webgl')) tries++; return get.call(this, name, ...args) }
+    try { await card(item, { name: 'First', far: '', tag: [] }) }
+    finally { HTMLCanvasElement.prototype.getContext = get }
+    result.flat = tries === 0
+  }
+  return result
+}

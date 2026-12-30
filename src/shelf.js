@@ -2,8 +2,8 @@
 // Two pages at the same time see the same shelf.
 
 const KEY = 'skyjar.shelf', MOST = 400
-let store = null, list = []
-try { localStorage.setItem('skyjar.test', '1'); localStorage.removeItem('skyjar.test'); store = localStorage } catch { store = null }
+const REMOVED = 'skyjar.removed'
+let list = [], removed = [], available = false
 
 const number = (v, low, high) => typeof v === 'number' && Number.isFinite(v) && v >= low && v <= high ? v : null
 const KINDS = ['round', 'ring', 'willow', 'palm', 'crackling'], NAMES = ['red', 'orange', 'gold', 'yellow', 'green', 'turquoise', 'blue', 'violet', 'pink', 'white']
@@ -21,28 +21,91 @@ export function clean(j) {
   }
 }
 
-function read() {
-  try { const raw = JSON.parse(store?.getItem(KEY) ?? '[]'); list = (Array.isArray(raw) ? raw : []).map(clean).filter(Boolean).slice(0, MOST) } catch { list = [] }
+function unique(jars) {
+  const seen = new Set()
+  return jars.filter(j => j && !seen.has(j.id) && seen.add(j.id))
 }
-function write() { if (!store) return false; try { store.setItem(KEY, JSON.stringify(list)); return true } catch { return false } }
+
+function read() {
+  try {
+    const jars = JSON.parse(localStorage.getItem(KEY) ?? '[]')
+    const history = JSON.parse(localStorage.getItem(REMOVED) ?? '[]')
+    if (!Array.isArray(jars) || !Array.isArray(history)) return false
+    list = unique(jars.map(clean)).slice(0, MOST)
+    removed = history.map(entry => ({
+      jar: clean(entry?.jar), at: number(entry?.at, 0, MOST) ?? 0,
+      reason: entry?.reason === 'limit' ? 'limit' : 'taken',
+    })).filter(entry => entry.jar && !list.some(j => j.id === entry.jar.id)).slice(0, MOST)
+    return available = true
+  } catch { available = false; return false }
+}
+
+// Keep the original array format. Record recovery data before replacing anything,
+// so that even an interrupted removal has a copy. A failed write never edits the view.
+function commit(next) {
+  const ordered = unique(next), keep = ordered.slice(0, MOST)
+  const ids = new Set(keep.map(j => j.id))
+  const out = list.flatMap((jar, at) => ids.has(jar.id) ? [] : [{
+    jar, at, reason: ordered.includes(jar) ? 'limit' : 'taken',
+  }])
+  const undo = [...out, ...removed.filter(entry => !ids.has(entry.jar.id))].slice(0, MOST)
+  let before
+  try {
+    before = localStorage.getItem(REMOVED)
+    const backup = JSON.stringify(undo)
+    if (before !== backup) localStorage.setItem(REMOVED, backup)
+    const text = JSON.stringify(keep)
+    localStorage.setItem(KEY, text)
+    if (localStorage.getItem(KEY) !== text) throw new Error('Shelf changed')
+    list = keep; removed = undo
+    shelf.changed?.()
+    return true
+  } catch {
+    try {
+      if (before === null) localStorage.removeItem(REMOVED)
+      else if (before !== undefined) localStorage.setItem(REMOVED, before)
+    } catch { /* The shelf itself is unchanged. */ }
+    read()
+    return false
+  }
+}
 read()
 
 export const shelf = {
   get jars() { return list },
-  works: () => !!store,
-  // New jars come first. The same film opened again replaces its old jars, names stay.
+  get removed() { return removed },
+  works: () => available,
+  // Use the latest shelf, including changes made in another tab.
   put(jars, film = '') {
-    read()
+    if (!read() || jars.length > MOST) return false
     const old = new Map(list.map(j => [j.id, j]))
-    // Read again, a burst can lie a picture earlier or later: its name finds it anyhow.
     const moment = id => Number(id.slice(film.length + 1)), named = film ? list.filter(j => j.own && j.id.startsWith(film + '/')) : []
     const nameOf = j => old.get(j.id)?.own || named.find(o => Math.abs(moment(o.id) - moment(j.id)) < 12)?.own || ''
-    const news = jars.map(clean).filter(Boolean).map(j => ({ ...j, own: j.own || nameOf(j) })), ids = new Set(news.map(j => j.id))
-    list = [...news, ...list.filter(j => !ids.has(j.id) && !(film && j.id.startsWith(film + '/')))].slice(0, MOST)
-    return write()
+    const news = jars.map(clean)
+    if (news.some(j => !j)) return false
+    const fresh = news.map(j => ({ ...j, own: j.own || nameOf(j) }))
+    return commit([...fresh, ...list.filter(j => !film || !j.id.startsWith(film + '/'))])
   },
-  change(id, more) { read(); const j = list.find(j => j.id === id); if (!j) return false; Object.assign(j, clean({ ...j, ...more })); return write() },
-  remove(id) { read(); const i = list.findIndex(j => j.id === id); if (i < 0) return null; const [j] = list.splice(i, 1); write(); return { jar: j, at: i } },
-  back({ jar, at }) { read(); list.splice(at, 0, jar); write() },
+  change(id, more) {
+    if (!read()) return false
+    const i = list.findIndex(j => j.id === id)
+    if (i < 0) return false
+    const jar = clean({ ...list[i], ...more, id })
+    return !!jar && commit(list.with(i, jar))
+  },
+  remove(id) {
+    if (!read()) return null
+    const i = list.findIndex(j => j.id === id)
+    return i >= 0 && commit(list.toSpliced(i, 1)) ? removed[0] : null
+  },
+  back({ jar }) {
+    if (!read()) return false
+    if (list.some(j => j.id === jar.id)) return true
+    const entry = removed.find(r => r.jar.id === jar.id)
+    if (!entry) return false
+    return commit(list.toSpliced(list.length < MOST ? entry.at : 0, 0, entry.jar))
+  },
 }
-window.addEventListener('storage', e => { if (e.key === KEY) { read(); shelf.changed?.() } })
+window.addEventListener('storage', e => {
+  if (e.key === KEY || e.key === REMOVED || e.key === null) { read(); shelf.changed?.() }
+})

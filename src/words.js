@@ -67,7 +67,7 @@ export const words = {
   exactAgain: 'Ground, zoom and cold',
   look: 'Look at the film again',
   keptAll: { one: 'It stands on your shelf now.', other: 'All {n} stand on your shelf now.' },
-  notKept: 'This browser does not keep them. They are gone when you close the page.',
+  notKept: 'Couldn’t save to this shelf. Save a picture before you leave.',
   back: 'Back',
   backToFilm: 'Back to your film',
   backToJars: 'Back to your jars',
@@ -183,7 +183,7 @@ export const words = {
 
   // A jar that came by link
   guestHead: 'A firework for you',
-  guestText: 'Somebody kept it in this jar. Tap the jar to light it.',
+  guestText: 'Tap the jar to light it again.',
   guestOwn: 'Keep your own firework',
   guestKeep: 'Put it on my shelf',
   guestKept: 'It stands on your shelf.',
@@ -213,6 +213,9 @@ export const words = {
   shelfTake: 'Take away',
   shelfGone: '{name} is gone.',
   shelfUndo: 'Put it back',
+  shelfFull: 'Your shelf holds 400 jars. We moved {name} to the list below the shelf. You can put it back.',
+  noChange: 'Couldn’t change your shelf. Your saved jars are still there.',
+  restoreJar: 'Put {name} back',
 
   // Below
   howHead: 'How to film tonight',

@@ -51,10 +51,12 @@ const OPEN = -RISE - 0.35 // nobody shall see empty glass first: the burst is op
 async function fetched(address) { for (let tries = 1; ; tries++) try { const r = await fetch(address); if (!r.ok) throw new Error(address + ' ' + r.status); return await r.arrayBuffer() } catch (e) { if (tries > 4) throw e; await new Promise(done => setTimeout(done, 700 * tries)) } }
 async function glaze() {
   try {
+    if (!canvas.getContext('webgl2', { antialias: true, alpha: false, powerPreference: 'high-performance' })) return flatten()
     await Promise.all(['./sill.js', '../vendor/three.module.min.js', '../vendor/three.core.js'].map(p => fetched(new URL(p, import.meta.url))))
     ;({ Sill } = await import('./sill.js'))
     sill = new Sill(canvas, { still: calm })
-  } catch (e) { console.info('Drawings instead of 3D:', e.message); sill = null; return flatten() }
+  } catch (e) { console.info('Drawings instead of 3D:', e.message); sill = Sill = null; return flatten() }
+  delete document.body.dataset.flat
   sill.hands()
   sill.lit = slot => { if (!slot) bangFor(0, RISE) }
   sill.bare = CINEMA.includes(now.name); sill.turns = !sill.bare
@@ -71,6 +73,9 @@ function flatten() { document.body.dataset.flat = ''; delete document.body.datas
 
 // How much of the window belongs to the words above the jar.
 function make() {
+  const headline = $('h1, h2', panel)
+  const needed = upright.matches && headline && !CINEMA.includes(now.name) ? headline.offsetHeight + (now.name === 'example' ? Math.max(282, innerHeight * 0.5) : 228) : 0
+  panel.parentNode.style.setProperty('--minimum', needed + 'px')
   if (sill) {
     const top = $('h1, h2', panel)
     sill.side = !upright.matches
@@ -205,6 +210,7 @@ const cinema = (show, side) => [h('div', { className: 'show' }, show), h('div', 
 let drawn = 'example' // the state that stands in the panel
 function draw({ focus = true } = {}) {
   const { name } = now, b = chosen(), held = drawn === name && panel.contains(document.activeElement) ? document.activeElement.dataset.key : null
+  delete document.documentElement.dataset.receiving
   document.body.dataset.state = drawn = name
   document.body.toggleAttribute('data-cinema', CINEMA.includes(name))
   if (sill) { sill.bare = CINEMA.includes(name); sill.turns = !sill.bare; sill.go() }
@@ -223,10 +229,27 @@ function draw({ focus = true } = {}) {
       return [head(title), h('p', { className: 'lead' }, [torn ? tornText(torn) : '', text].filter(Boolean).join(' ')), h('div', { className: 'go' }, ...halted === null ? [mine('main', show), openButton('second', 'another')] : [button('main', say('goOn'), goOn), mine('second', show)]), undoNote()]
     },
     trouble: () => { const [title, text] = words.trouble[now.why] ?? words.trouble.broken; return [head(title), h('p', { className: 'lead' }, text), h('div', { className: 'go' }, openButton('main', 'another'), before ? button('second', say(open(before.evening) ? 'backToFilm' : 'backToJars'), back) : now.why === 'example' ? null : button('second', say('example'), seeExample)), now.evening.made && !now.jar ? madeNote() : null] },
-    guest: () => [head(b.own || say('guestHead')), h('p', { className: 'lead' }, [b.own ? `${b.name}.` : '', b.distance ? farText(b) : say('guestText'), sizeText(b)].filter(Boolean).join(' ')), h('div', { className: 'go' }, openButton('main', 'guestOwn'), soundButton()), h('div', { className: 'links' }, now.kept ? h('p', { className: 'made' }, say('guestKept')) : link('guestKeep', () => { shelf.put([{ ...b, id: `link/${Date.now()}` }]); now.kept = true; drawShelf(); draw({ focus: false }) })), flatNote()],
+    guest: () => [
+      head(b.own || say('guestHead')), h('p', { className: 'lead' }, [b.own ? b.name + '.' : '', say('guestText'), farText(b), sizeText(b)].filter(Boolean).join(' ')),
+      h('div', { className: 'go' }, openButton('main', 'guestOwn'), soundButton()),
+      h('div', { className: 'links' }, now.kept ? h('p', { className: 'made' }, say('guestKept')) : link('guestKeep', () => {
+        const id = 'link/' + Date.now()
+        now.kept = shelf.put([{ ...b, id }])
+        now.giftFailed = !now.kept
+        if (now.kept) b.id = id
+        draw({ focus: false })
+        status(say(now.kept ? 'guestKept' : 'notKept'))
+      })), flatNote(),
+    ],
     kept: () => [head(b.own || b.name), h('p', { className: 'lead' }, [b.own ? `${b.name}.` : '', b.distance ? farText(b) : '', sizeText(b), dateOf(b.date) ? `${dateOf(b.date)}.` : ''].filter(Boolean).join(' ')), h('div', { className: 'go' }, button('main', say('send'), () => step('send'), {}, icon('send')), soundButton()), now.fix ? kinds(b) : null, h('div', { className: 'links' }, link(b.own ? 'rename' : 'name', () => step('name')), now.fix ? null : link('kind', fix), before ? backLink(before) : null, link('another', () => file.click())), flatNote()],
   }
   const parts = draws[name]().flat().filter(Boolean)
+  if ((name === 'guest' && now.giftFailed) || (name === 'kept' && now.changeFailed)) {
+    parts.splice(1, 0, h('div', { className: 'made', role: 'alert' }, say('notKept'), ' ',
+      button('link', say('sendCard'), () => savePicture(b), { 'data-rescue': '' })))
+  }
+  if (shelf.removed[0]?.reason === 'limit' && ['guest', 'done', 'kept'].includes(name))
+    parts.push(h('a', { href: '#shelf', className: 'made' }, say('shelfFull', { name: jarName(shelf.removed[0].jar) })))
   lineAt(false); panel.replaceChildren(...parts); lineAt(true)
   make()
   // The keyboard stays where it was, if the same button is still there; else it goes to the headline.
@@ -255,6 +278,7 @@ const showable = s => !['opening', 'reading', 'tap', 'trouble'].includes(s.name)
 function show(s) {
   if (!showable(s)) return false
   ++turn
+  const returnTo = now.name === 'kept' && s.name !== 'kept' ? now.jar.id : null
   if (['opening', 'reading', 'tap'].includes(now.name) && now.film) { if (s.evening?.film === now.film) now.film.stop(); else shut() }
   rest()
   const { name, evening } = s, same = now.evening === evening && now.jar === s.jar && !!standing && !document.body.hasAttribute('data-cinema')
@@ -274,6 +298,10 @@ function show(s) {
     else if (name === 'exact') startExact(true)
     else if (same) { line.choose(i); go(name) }
     else finished(i, name)
+  }
+  if (returnTo) {
+    const opener = [...document.querySelectorAll('.look')].find(el => el.firstChild.jar.id === returnTo)
+    ;(opener ?? $('#shelf h2')).focus()
   }
   return true
 }
@@ -311,7 +339,7 @@ function change({ kind, name, date }) {
     if (name !== undefined) jar.own = name
     if (kind) Object.assign(jar, { kind, name: nameFor(jar.names, kind) })
     if (date !== undefined) jar.date = date
-    shelf.change(jar.id, { own: jar.own, kind: jar.kind, date: jar.date }); drawShelf()
+    now.changeFailed = !shelf.change(jar.id, { own: jar.own, kind: jar.kind, date: jar.date })
   } else {
     const { key } = chosen()
     evening.own.set(key, { ...evening.own.get(key), ...(kind ? { kind } : {}), ...(name !== undefined ? { name } : {}) })
@@ -587,7 +615,7 @@ function finest() {
   return best
 }
 // Nothing is left in this film: an open jar waits. What the shelf had from it goes as well.
-function none() { const { evening } = now; now.chosen = -1; if (evening.kept) { shelf.put([], evening.key); drawShelf() } line.choose(-1); tell(null); clear(); go('nothing') }
+function none() { const { evening } = now; now.chosen = -1; if (evening.kept) { shelf.put([], evening.key) } line.choose(-1); tell(null); clear(); go('nothing') }
 // The jars of the evening stand on the sill. A new step, unless it comes from the ear or from the history.
 function finished(i = finest(), name = '') {
   i = decide(true, i); if (i < 0) i = finest()
@@ -606,7 +634,7 @@ function finished(i = finest(), name = '') {
 function keepAll() {
   const { evening } = now
   if (evening.made) return
-  evening.kept = shelf.put(evening.shown.filter(b => !b.maybe), evening.key); drawShelf()
+  evening.kept = shelf.put(evening.shown.filter(b => !b.maybe), evening.key)
 }
 
 // ---- are these the bursts? ----
@@ -851,7 +879,7 @@ let painting = 0
 const looker = 'IntersectionObserver' in window ? new IntersectionObserver(list => { for (const { isIntersecting, target } of list) if (isIntersecting) { looker.unobserve(target); wanted.push(target); paintNext() } }, { rootMargin: '300px' }) : null
 // The pictures are made one after the other, when the page has nothing better to do.
 function paintNext() {
-  if (painting || !wanted.length || (!Sill && !flat())) return
+  if (document.hidden || painting || !wanted.length || (!Sill && !flat())) return
   painting = setTimeout(() => {
     painting = 0
     const el = wanted.shift(), { jar, pane } = el
@@ -863,10 +891,23 @@ function paintNext() {
     if (wanted.length) paintNext(); else setTimeout(() => { if (!painting && !wanted.length) Sill?.done() }, 2500)
   }, 60)
 }
+document.addEventListener('visibilitychange', paintNext)
 const jarName = j => j.own || nameFor(j.names, j.kind)
 function drawShelf() {
   const { jars } = shelf, box = $('#shelf'), row = $('.panes')
-  box.hidden = $('#to-shelf').hidden = !jars.length
+  box.hidden = $('#to-shelf').hidden = !jars.length && !shelf.removed.length
+  looker?.disconnect(); wanted.length = 0
+  const note = $('.undo')
+  note.replaceChildren()
+  for (const entry of shelf.removed) {
+    const title = say(entry.reason === 'limit' ? 'shelfFull' : 'shelfGone', { name: jarName(entry.jar) })
+    note.append(h('span', {}, title, ' ', button('link', say('shelfUndo'), () => {
+      const ok = shelf.back(entry)
+      if (!ok) return shelfError()
+      const target = [...row.querySelectorAll('.look')].find(el => el.firstChild.jar.id === entry.jar.id)
+      target?.focus()
+    }, { 'aria-label': say('restoreJar', { name: jarName(entry.jar) }) })))
+  }
   const at = row.scrollLeft
   row.replaceChildren(...jars.map((jar, i) => {
     const c = h('canvas', { width: 480, height: 600, 'aria-hidden': 'true' }); Object.assign(c, { jar, pane: i })
@@ -877,21 +918,26 @@ function drawShelf() {
   }))
   row.scrollLeft = at
 }
-function removeJar(jar) {
-  const gone = shelf.remove(jar.id), note = $('.undo')
-  drawShelf()
-  if (!gone) return
-  $('#shelf').hidden = false
-  note.replaceChildren(say('shelfGone', { name: jarName(jar) }) + ' ', button('link', say('shelfUndo'), () => { shelf.back(gone); note.replaceChildren(); drawShelf(); $('h2', $('#shelf')).focus({ preventScroll: true }) }))
-  $('button', note).focus({ preventScroll: true })
+function shelfError() {
+  $('.undo').prepend(h('span', { role: 'alert' }, say('noChange')))
 }
-shelf.changed = drawShelf
+function removeJar(jar) {
+  const gone = shelf.remove(jar.id)
+  if (!gone) return shelfError()
+  $('.undo button').focus()
+}
+shelf.changed = () => {
+  drawShelf()
+  if (now.name === 'guest' && now.kept && !shelf.jars.some(j => j.id === now.jar.id)) { now.kept = false; draw({ focus: false }) }
+}
 
 // One jar alone on the sill: from the shelf or from a link.
 function openJar(jar, name) {
   ++turn
   if (['opening', 'reading', 'tap'].includes(now.name) && now.film) shut()
   rest()
+  now.giftFailed = now.changeFailed = false
+  if (!sill) document.body.dataset.flat = ''
   now.jar = { ...jar, name: nameFor(jar.names, jar.kind) }; now.kept = false
   canvas.setAttribute('aria-label', say('sill', { name: jarName(jar) }))
   document.body.removeAttribute('data-cinema'); if (sill) sill.bare = false
@@ -912,6 +958,12 @@ addEventListener('hashchange', openLink)
 const shares = matchMedia('(pointer: coarse)').matches && !!navigator.share
 const facts = b => ({ name: b.own || b.name, far: [b.own ? b.name : '', b.distance ? `${roughly(b.distance)} ${say('away')}` : '', dateOf(b.date)].filter(Boolean).join(', '), tag: labelOf(b) })
 const fileName = b => `skyjar-${b.kind}${b.distance ? '-' + Math.round(b.distance / 10) * 10 + 'm' : ''}`
+async function savePicture(b) {
+  try {
+    const file = new File([await blobOf(await card(b, facts(b), 1080, 1350))], fileName(b) + '.jpg', { type: 'image/jpeg' })
+    await give(file, {})
+  } catch { status(say('sendFailed')) }
+}
 let filming = '' // can this browser make a clip? Asked once, before anybody needs it
 canFilm().then(way => { filming = way }, () => 0)
 function drawSend(b) {
@@ -988,7 +1040,7 @@ async function start() {
   }
   const glass = Promise.race([prepare().catch(() => 0), new Promise(done => setTimeout(done, 5000))]).then(glaze)
   await example
-  if (now.evening === home && !CINEMA.includes(now.name)) showExampleJars(now.name === 'example' && !calm)
+  if (now.evening === home && !now.jar && !CINEMA.includes(now.name)) showExampleJars(now.name === 'example' && !calm)
   await glass
   window.ready = true
 }

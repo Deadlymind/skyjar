@@ -19,6 +19,7 @@
 <link rel="stylesheet" href="styles/main.css">
 <!-- tools/page.mjs writes the next line, and all words of this page out of src/words.js -->
 <link rel="modulepreload" href="src/app.js"><link rel="modulepreload" href="src/bang.js"><link rel="modulepreload" href="src/clearest.js"><link rel="modulepreload" href="src/ear.js"><link rel="modulepreload" href="src/speaker.js"><link rel="modulepreload" href="src/flower.js"><link rel="modulepreload" href="src/heights.js"><link rel="modulepreload" href="src/line.js"><link rel="modulepreload" href="src/look.js"><link rel="modulepreload" href="src/metres.js"><link rel="modulepreload" href="src/reader.js"><link rel="modulepreload" href="src/box.js"><link rel="modulepreload" href="src/take.js"><link rel="modulepreload" href="src/ring.js"><link rel="modulepreload" href="src/round.js"><link rel="modulepreload" href="src/clip.js"><link rel="modulepreload" href="src/share.js"><link rel="modulepreload" href="src/link.js"><link rel="modulepreload" href="src/shelf.js"><link rel="modulepreload" href="src/words.js"><link rel="modulepreload" href="src/steps.js"><link rel="modulepreload" href="src/worth.js">
+<script>if(location.hash.startsWith('#j='))document.documentElement.dataset.receiving=''</script>
 <script type="module" src="src/app.js"></script>
 </head>
 <body data-state="example" data-drop-text="Drop the film here">
@@ -46,6 +47,7 @@
 <main>
   <section class="window">
     <!-- What stands here before the program has come: the same jars as a picture, the same words, and a button that opens a film already. -->
+    <div class="gift"><svg aria-hidden="true" width="136" height="136" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><rect width="64" height="64" rx="15" fill="#0a1026"/><path d="M19 17.5h26v3.2c0 1.5 5 2.8 5 8.3v20c0 4.5-3 7-7 7H21c-4 0-7-2.5-7-7V29c0-5.5 5-6.8 5-8.3z" fill="#1b2547" stroke="#c9d6ff" stroke-width="2"/><rect x="16.5" y="9" width="31" height="8.5" rx="2" fill="#c58f45"/><g stroke-linecap="round" stroke-width="2.6"><path d="M32 33v-6.5M32 42v6.5M27.5 37.5H21M36.5 37.5H43" stroke="#ffc96b"/><path d="m28.8 34.3-4.6-4.6M35.2 34.3l4.6-4.6M28.8 40.7l-4.6 4.6M35.2 40.7l4.6 4.6" stroke="#ff6d6d"/></g><circle cx="32" cy="37.5" r="2.2" fill="#fff6dc"/></svg><p data-say="guestHead">A firework for you</p></div>
     <picture class="still">
       <source media="(max-width: 600px) and (min-aspect-ratio: 47/100) and (max-aspect-ratio: 72/100)" srcset="pictures/sill-low.webp">
       <source media="(max-width: 600px) and (max-aspect-ratio: 47/100)" srcset="pictures/sill-phone.webp">
@@ -74,7 +76,7 @@
     <h2 data-say="shelfHead" tabindex="-1">Your shelf</h2>
     <p class="quiet" data-say="shelfText">The jars of your evenings. They stay on this device, only as numbers.</p>
     <div class="panes" role="list"></div>
-    <p class="undo" role="status"></p>
+    <div class="undo" role="status"></div>
   </section>
   <section id="how">
     <h2 data-say="howHead">How to film tonight</h2>

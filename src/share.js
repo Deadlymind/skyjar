@@ -12,11 +12,10 @@ const HOME = 'https://skyjar.deadlymind.com/'
 // The day of the evening as a number, by the clock of the one who was there: 31 December stays 31 December everywhere.
 const dayOf = date => { const d = new Date(date); return Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()) / 864e5 }
 const noonOf = day => { const u = new Date(day * 864e5); return new Date(u.getUTCFullYear(), u.getUTCMonth(), u.getUTCDate(), 12).getTime() }
-const round = (v, by) => v == null ? undefined : Math.round(v * by) / by
 
 // Short names keep the link short.
 export async function linkOf(b) {
-  const small = { k: b.kind, c: b.colors, n: b.names, s: b.seed, t: round(b.delay, 100), d: round(b.distance, 1), w: round(b.wide, 1), h: round(b.high, 1), o: b.own || undefined, a: b.date ? dayOf(b.date) : undefined }
+  const small = { k: b.kind, c: b.colors, n: b.names, s: b.seed, t: b.delay ?? undefined, d: b.distance ?? undefined, w: b.wide ?? undefined, h: b.high ?? undefined, o: b.own || undefined, a: b.date ? dayOf(b.date) : undefined }
   const here = /^(localhost|127\.|\[::1\])/.test(location.hostname) || location.protocol === 'https:' ? location.href.split('#')[0] : HOME
   return `${here}#j=${await pack(small)}`
 }
@@ -28,7 +27,7 @@ export async function jarFrom(hash) {
 }
 
 // A picture to send: the jar at night, its name above it.
-export async function card(...all) { let Sill = null; try { ({ Sill } = await import('./sill.js')) } catch { /* a drawing then */ } return picture(Sill, ...all) }
+export async function card(...all) { let Sill = null; try { if (!document.body.hasAttribute('data-flat')) ({ Sill } = await import('./sill.js')) } catch { /* a drawing then */ } return picture(Sill, ...all) }
 export function picture(Sill, b, { name, far, tag }, w = 1080, h = 1350, moment = 0.42) {
   const tall = h / w > 1.5, c = Object.assign(document.createElement('canvas'), { width: w, height: h }), g = c.getContext('2d')
   try { g.drawImage(Sill.photo(b, { w, h, high: tall ? 5.7 : 4.75, lift: tall ? 0.03 : -0.015, moment, tag, turn: 0.2 }), 0, 0) } catch { const sky = g.createLinearGradient(0, 0, 0, h); sky.addColorStop(0, '#0a1026'); sky.addColorStop(0.7, '#1b2547'); sky.addColorStop(0.701, '#2a2f4d'); sky.addColorStop(1, '#1f2440'); g.fillStyle = sky; g.fillRect(0, 0, w, h); drawnJar(g, w / 2, h * 0.86, h * (tall ? 0.5 : 0.6), b, 1) }

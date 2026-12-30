@@ -105,6 +105,6 @@ export function drawnWindow(g, w, h, { x, top, burst, tag = [], open = 1 }) {
   g.shadowColor = 'transparent'; g.fillStyle = '#0d1534'; g.beginPath(); g.arc(wide * 0.09, 0, tall * 0.045, 0, TURN); g.fill()
   const rows = tag.slice(0, 3), fit = (text, size, weight) => { do { g.font = `${weight} ${size}px Outfit, sans-serif`; size -= 1 } while (size > 7 && g.measureText(text).width > wide * 0.74); return size }
   g.fillStyle = '#1a2145'; g.textAlign = 'left'; g.textBaseline = 'alphabetic'
-  rows.forEach((text, i) => { fit(text, tall * (i ? 0.16 : 0.31), i ? 400 : 600); g.fillText(text, wide * 0.18, i ? tall * (rows.length > 2 ? 0.1 + 0.24 * (i - 1) : 0.26) : tall * (rows.length > 2 ? -0.13 : rows.length > 1 ? 0 : 0.1)) })
+  rows.forEach((text, i) => { fit(text, tall * (i ? 0.16 : 0.31), i ? 400 : 600); g.fillText(text, wide * 0.18, i ? tall * (rows.length > 2 ? 0.1 + 0.24 * (i - 1) : 0.26) : tall * (rows.length > 2 ? -0.13 : rows.length > 1 ? 0 : 0.1), wide * 0.75) })
   g.restore()
 }

@@ -32,7 +32,9 @@ jobs:
           done
 
       - name: Run the tests
-        run: node test/all.mjs
+        run: |
+          node test/shelf.mjs
+          node test/all.mjs
 
       - name: The list for offline use is right
         run: node tools/offline.mjs --check

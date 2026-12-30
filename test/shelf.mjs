@@ -17,6 +17,18 @@ const jar = i => ({ id: 'f/' + i, own: 'Jar ' + i, kind: 'palm', colors: ['#ee88
 const fill = n => Array.from({ length: n }, (_, i) => jar(i + 1))
 const reset = n => { full = false; data.clear(); data.set('skyjar.shelf', JSON.stringify(fill(n))) }
 const saved = () => JSON.parse(data.get('skyjar.shelf'))
+test('an explicit name removal survives a backup and another reading of the film', async () => {
+  reset(2)
+  const shelf = await tab()
+  const reread = fill(2).map(j => ({ ...j, own: '' }))
+  assert(shelf.put(reread, 'f'))
+  assert.deepEqual(saved().map(j => j.own), ['Jar 1', 'Jar 2'])
+  assert(shelf.put([{ ...reread[0], nameEdited: true }, reread[1]], 'f'))
+  assert.deepEqual(saved().map(j => j.own), ['', 'Jar 2'])
+  assert.deepEqual(JSON.parse(shelf.file()).jars.map(j => j.own), ['', 'Jar 2'])
+  assert((await tab()).put(reread, 'f'))
+  assert.deepEqual(saved().map(j => j.own), ['', 'Jar 2'])
+})
 test('a full shelf store remains readable, and failed writes do not appear', async () => {
   reset(1); full = true
   const s = await tab()

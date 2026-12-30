@@ -155,6 +155,7 @@ export function dress(burst, at, evening) {
     if (size.high !== null && size.high > 15) b.high = size.high
     b.late = say('seconds', { t: decimal(b.delay) })
   }
+  b.nameEdited = own.name !== undefined
   b.date = evening.date; b.id = `${evening.key}/${key}`
   return b
 }

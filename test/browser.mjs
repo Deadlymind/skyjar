@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import { once } from 'node:events'
 import { readFileSync } from 'node:fs'
 import { serve } from '../tools/serve.mjs'
-import { shelfJourney, turnJar } from './regression.mjs'
+import { shelfJourney, turnJar, zoomContrast, brokenTips } from './regression.mjs'
 import { interruptedInstall } from './install.mjs'
 
 const server = serve(0)
@@ -66,6 +66,34 @@ async function journey(engine, browser, width, height, look) {
     assert.equal(await page.textContent('#shelf-status'), '')
     await page.locator('.undo button').first().click()
     assert.equal(await page.textContent('#shelf-status'), status)
+    if (engine === chromium && look === 'new' && await page.getByRole('button', { name: 'How high was it?' }).count()) {
+      await press('How high was it?')
+      await scene('exact')
+      for (const theme of ['dark', 'light']) {
+        await page.locator('[data-theme-toggle]').click()
+        assert.equal(await page.getAttribute('html', 'data-theme'), theme)
+        for (const z of [3, 1]) {
+          await page.locator('.choice input[value="' + z + '"]').check()
+          assert(await page.evaluate(zoomContrast) >= 4.5, theme + ' ' + z + '× zoom')
+        }
+      }
+      await press('Done')
+      await scene('done')
+    }
+    await press('Give it a name')
+    await page.fill('#jar-name', 'Jade 金')
+    await press('Keep the name')
+    await scene('done')
+    assert((await page.innerText('#shelf')).includes('Jade 金'))
+    await press('Change the name')
+    await page.fill('#jar-name', look === 'classic' ? '' : '    ')
+    await press('Keep the name')
+    await scene('done')
+    assert(!(await page.innerText('#shelf')).includes('Jade 金'))
+    assert(await page.evaluate(async () => {
+      const { shelf } = await import('/src/shelf.js')
+      return !shelf.file().includes('Jade 金') && !localStorage['skyjar.shelf'].includes('Jade 金')
+    }))
     await press('Give it a name')
     await page.fill('#jar-name', 'Jade 金')
     await press('Keep the name')
@@ -135,6 +163,7 @@ try {
           await preview.goto(home + '?look=' + look + '#j=pending')
           assert(await preview.locator('.gift > svg').isVisible())
           assert(await preview.locator('#words').isHidden())
+          if (look === 'classic') assert(await preview.evaluate(() => document.querySelector('#shelf').getBoundingClientRect().top >= innerHeight))
         }
         await preview.unroute('**/src/app.js')
         for (const look of looks) {
@@ -148,6 +177,14 @@ try {
             const still = document.querySelector('.still img').getBoundingClientRect()
             return heading.bottom < still.top + still.height * .35
           }))
+          await preview.goto(home + '?look=' + look)
+          await preview.waitForFunction(() => window.ready)
+          await preview.evaluate(() => { document.documentElement.style.fontSize = '200%' })
+          for (const [width, height] of [[320,568],[844,390]]) {
+            await preview.setViewportSize({ width, height })
+            assert.deepEqual(await preview.evaluate(brokenTips), [], look + ' tips at ' + width)
+          }
+          await preview.setViewportSize({ width: 390, height: 660 })
         }
         await preview.close()
         const page = await browser.newPage({ viewport: { width: 844, height: 390 } })

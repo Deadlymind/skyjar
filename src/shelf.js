@@ -95,10 +95,11 @@ export const shelf = {
     if (!read() || jars.length > MOST) return false
     const old = new Map(list.map(j => [j.id, j]))
     const moment = id => Number(id.slice(film.length + 1)), named = film ? list.filter(j => j.own && j.id.startsWith(film + '/')) : []
-    const nameOf = j => old.get(j.id)?.own || named.find(o => Math.abs(moment(o.id) - moment(j.id)) < 12)?.own || ''
+    const nameOf = j => old.get(j.id)?.own ?? named.find(o => Math.abs(moment(o.id) - moment(j.id)) < 12)?.own ?? ''
     const news = jars.map(clean)
     if (news.some(j => !j)) return false
-    const fresh = news.map(j => ({ ...j, own: j.own || nameOf(j) }))
+    // Keep names on a fresh reading of a film, but honour an explicit blank.
+    const fresh = news.map((j, i) => jars[i].nameEdited || j.own ? j : { ...j, own: nameOf(j) })
     return commit([...fresh, ...list.filter(j => !film || !j.id.startsWith(film + '/'))])
   },
   change(id, more) {

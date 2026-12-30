@@ -41,3 +41,28 @@ export async function shelfJourney() {
   }
   return result
 }
+
+export function zoomContrast() {
+  const style = getComputedStyle(document.querySelector('.choice input:checked + span'))
+  const luminance = color => color.match(/\d+/g).slice(0, 3).reduce((sum, byte, i) => {
+    const x = byte / 255
+    return sum + [0.2126, 0.7152, 0.0722][i] * (x <= .04045 ? x / 12.92 : ((x + .055) / 1.055) ** 2.4)
+  }, 0)
+  const a = luminance(style.color), b = luminance(style.backgroundColor)
+  return (Math.max(a, b) + .05) / (Math.min(a, b) + .05)
+}
+
+export async function brokenTips() {
+  await document.fonts.ready
+  const broken = []
+  for (const el of document.querySelectorAll('.tips :is(h3,p)')) {
+    const text = el.firstChild
+    for (const m of text.data.matchAll(/[A-Za-z]+[.,!?]?/g)) {
+      const range = document.createRange()
+      range.setStart(text, m.index)
+      range.setEnd(text, m.index + m[0].length)
+      if (range.getClientRects().length > 1) broken.push(m[0])
+    }
+  }
+  return broken
+}

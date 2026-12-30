@@ -72,7 +72,7 @@ html:not(:lang(en)) body:not([data-state]) { min-width:0; box-sizing:border-box;
  html:not(:lang(en)) body:not([data-cinema]) #words > h2 { font-size:clamp(1.45rem,7.6vw,3.4rem); }
  html:not(:lang(en)) body[data-cinema] .side h2 { font-size:clamp(1.38rem,6.2vw,2.45rem); }
  html:not(:lang(en)) #words h2 { overflow-wrap:anywhere; }
- html:not(:lang(en)) .tips li div:last-child { flex:1 1 165px; }
+ html:not(:lang(en)) .tips li div:last-child { flex-basis:max(165px,9rem); }
  html:not(:lang(en)) .small h2 { font-size:clamp(1.32rem,6vw,1.9rem); }
 }
 @media (max-height:560px) and (min-aspect-ratio:4/3) {

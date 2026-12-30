@@ -1,0 +1,38 @@
+name: Check next
+
+on:
+  push:
+    branches: [next]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: check-next
+  cancel-in-progress: true
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-node@v7.2.0
+        with:
+          node-version: 26.15.1
+
+      - name: Check every script
+        # Read as modules: "node --check file.js" lets broken module files pass.
+        run: |
+          find src test tools -name '*.js' -o -name '*.mjs' | while read -r file; do
+            node --input-type=module --check < "$file" || { echo "Broken: $file"; exit 1; }
+          done
+
+      - name: Run the tests
+        run: node test/all.mjs
+
+      - name: The list for offline use is right
+        run: node tools/offline.mjs --check

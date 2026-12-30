@@ -4,6 +4,7 @@ import { once } from 'node:events'
 import { readFileSync } from 'node:fs'
 import { serve } from '../tools/serve.mjs'
 import { shelfJourney, turnJar } from './regression.mjs'
+import { interruptedInstall } from './install.mjs'
 
 const server = serve(0)
 await once(server, 'listening')
@@ -121,6 +122,12 @@ try {
     try {
       for (const [width,height] of screens) for (const look of looks) await journey(engine, browser, width, height, look)
       if (engine === chromium) {
+        const install = await browser.newPage()
+        await interruptedInstall(async (url,probe) => {
+          await install.goto(url)
+          return install.evaluate(probe)
+        })
+        await install.close()
         // Hold the application module back to inspect the very first gift frame.
         const preview = await browser.newPage({ viewport: { width: 390, height: 660 }, serviceWorkers: 'block' })
         await preview.route('**/src/app.js', route => route.fulfill({ contentType: 'text/javascript', body: '' }))

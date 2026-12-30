@@ -13,17 +13,34 @@ for(const engine of [chromium,firefox,webkit]){
         const page=await ctx.newPage();
         const errors=[];
         page.on('pageerror',e=>errors.push(e.message));
-        page.on('requestfailed',r=>console.log(engine.name(),r.url(),r.failure()?.errorText));
+        ctx.on('requestfailed',r=>console.log(engine.name(),width,r.url(),r.failure()?.errorText));
+        ctx.on('response',r=>{if(r.status()>=400)console.log(engine.name(),width,r.url(),r.status(),r.statusText());});
         page.on('console',m=>{if(m.type()==='error')console.log(m.text().slice(0,250));});
         await page.addInitScript(()=>{
+          navigator.serviceWorker.addEventListener('message',({data})=>{
+            if(data?.type==='offline-install')console.error(JSON.stringify(data));
+          });
           const original=navigator.serviceWorker.register.bind(navigator.serviceWorker);
-          navigator.serviceWorker.register=(...args)=>original(...args).catch(error=>{console.error(String(error));throw error;});
+          navigator.serviceWorker.register=(...args)=>original(...args).then(reg=>{
+            const worker=reg.installing;
+            if(worker)worker.addEventListener('statechange',()=>{
+              if(worker.state==='redundant'&&!reg.active)window.installFailure='Worker installation failed for '+worker.scriptURL;
+            });
+            return reg;
+          }).catch(error=>{
+            if(!navigator.serviceWorker.controller)window.installFailure=String(error);
+            console.error(String(error));
+            throw error;
+          });
         });
         page.on('request',r=>{if(r.url().startsWith('https:')&&![home,other].some(s=>r.url().startsWith(s)))errors.push(r.url());});
         await page.emulateMedia({reducedMotion:'reduce'});
         page.setDefaultTimeout(18000);
         async function ready(mode){
-          await page.waitForFunction(mode=>(document.documentElement.dataset.look||'classic')===mode && window.ready && !!window.skyjar && !!navigator.serviceWorker.controller,mode);
+          await page.waitForFunction(mode=>{
+            if(window.installFailure)throw Error(window.installFailure);
+            return (document.documentElement.dataset.look||'classic')===mode && window.ready && !!window.skyjar && !!navigator.serviceWorker.controller;
+          },mode);
           assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
           if(mode==='new')await page.waitForFunction(()=>document.querySelector('#caption')?.textContent.length>0);
         }
@@ -49,8 +66,9 @@ for(const engine of [chromium,firefox,webkit]){
         const chosen=(await ctx.cookies(other)).find(c=>c.name==='loadout-look');
         assert.equal(chosen.value,'new');
         assert(chosen.expires>Date.now()/1000+360*86400);
-        assert.equal((await page.request.get(other)).status(),200);
-        assert.match(await (await page.request.get(other)).text(),/data-look="new"/);
+        const shared=await page.request.get(other);
+        assert.equal(shared.status(),200);
+        assert.match(await shared.text(),/data-look="new"/);
         const theme=()=>page.locator('html').getAttribute('data-theme');
         const before=await theme();
         await page.locator('[data-theme-toggle]').click();
@@ -85,6 +103,7 @@ for(const engine of [chromium,firefox,webkit]){
       } catch (error) {
         console.log(engine.name(),width,await ctx.pages()[0]?.evaluate(async()=>({
           url:location.href,body:document.body.innerText.slice(0,260),cookie:document.cookie,
+          ready:window.ready,app:!!window.skyjar,controlled:!!navigator.serviceWorker.controller,workerError:window.installFailure,
           sw:(await navigator.serviceWorker.getRegistrations()).map(r=>r.active?.state||r.installing?.state),keys:await caches.keys()
         })).catch(()=>null));
         throw error;

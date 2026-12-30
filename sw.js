@@ -1,5 +1,5 @@
 const prefix='skyjar-';
-const cacheName=prefix+'faa9a3addd';
+const cacheName=prefix+'27c73f8b17';
 const files=["/app.webmanifest","/example.json","/example.mp4","/fonts/dm-serif-display.woff2","/fonts/outfit.woff2","/fonts/sora.woff2","/icon-180.png","/icon-192.png","/icon-512.png","/icon.svg","/pictures/ridge.svg","/pictures/sill-low.webp","/pictures/sill-phone.webp","/pictures/sill-square.webp","/pictures/sill-wide.webp","/pictures/skyjar.webp","/src/app.js","/src/arrive.js","/src/bang.js","/src/box.js","/src/burst.js","/src/clearest.js","/src/clip.js","/src/ear.js","/src/film.js","/src/finder.js","/src/flower.js","/src/frame.mjs","/src/heights.js","/src/kinds.js","/src/line.js","/src/link.js","/src/look.js","/src/metres.js","/src/reader.js","/src/ring.js","/src/round.js","/src/shape.js","/src/share.js","/src/shelf.js","/src/sill.js","/src/sound.js","/src/speaker.js","/src/steady.js","/src/steps.js","/src/take.js","/src/tapped.js","/src/taught.js","/src/why.js","/src/words.js","/src/worker.js","/src/worth.js","/styles/main.css","/styles/new.css","/vendor/three.core.js","/vendor/three.module.min.js"];
 // 'cacheName', 'prefix' and 'files' are defined in sw.js. Cache one
 // complete shell before activation, never use cookies to populate it.
@@ -7,10 +7,50 @@ const preference='/__last-view';
 const paths=['/','/?look=new','/404.html','/404.html?look=new'];
 const own=path=>new URL(path,self.location.origin).href;
 const plain=request=>new Request(own(request),{credentials:'omit',cache:'reload'});
+async function report(path,attempt,error,retry){
+  const message={type:'offline-install',path,attempt,error:String(error),retry};
+  console.warn('SkyJar offline install',message);
+  const pages=await self.clients.matchAll({type:'window',includeUncontrolled:true});
+  for(const page of pages)page.postMessage(message);
+}
+async function store(cache,path){
+  const request=plain(path);
+  for(let attempt=1; ; attempt++){
+    let status;
+    try{
+      const response=await fetch(request);
+      status=response.status;
+      if(status!==200)throw Error('HTTP '+status+' '+response.statusText);
+      await cache.put(request,response);
+      return;
+    }catch(error){
+      const transient=status===undefined || status===408 || status===429 || status>=500 ||
+        (status===200 && error instanceof TypeError);
+      const retry=transient && attempt<3;
+      await report(path,attempt,error,retry);
+      if(!retry)throw error;
+      await new Promise(done=>setTimeout(done,300*attempt));
+    }
+  }
+}
 self.addEventListener('install',event=>{
   event.waitUntil((async()=>{
     const cache=await caches.open(cacheName);
-    await cache.addAll([...new Set([...paths,...files])].map(plain));
+    // Limit simultaneous transfers. Retry only the interrupted file, never
+    // the whole film and both shells. Leave the current version in charge
+    // until this one is complete, even if one of the files is missing.
+    const queue=[...new Set([...paths,...files])];
+    let failure;
+    await Promise.all(Array.from({length:5},async()=>{
+      while(!failure && queue.length){
+        try{await store(cache,queue.shift());}
+        catch(error){failure=error;}
+      }
+    }));
+    if(failure){
+      await caches.delete(cacheName);
+      throw failure;
+    }
     await self.skipWaiting();
   })());
 });

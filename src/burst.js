@@ -11,28 +11,19 @@ export const run = (t, tau) => t <= 0 ? 0 : Math.log(1 + t / tau) / Math.log(1 +
 const RAY_X = Array.from({ length: RAYS }, (_, s) => Math.cos(s * 2 * Math.PI / RAYS))
 const RAY_Y = Array.from({ length: RAYS }, (_, s) => -Math.sin(s * 2 * Math.PI / RAYS))
 
-// After a sixth of a second: most lights that are no burst can be left alone from here on.
-export function glance(watch) {
-  const look = grow(watch)
-  watch.glance = true
-  if (!look || look.fit < 0.4 || look.top < 0.6) watch.over = watch.poor = true
-}
-
 export function firstLook(watch) {
   const look = grow(watch)
   watch.look = look
   const sides = look ? look.sides.filter(s => s.fit > 0.4).map(s => s.size).sort((a, b) => a - b) : []
-  if (!look || look.fit < 0.15 || sides.length < 3) { watch.over = true; watch.poor = true; return }
+  if (!look || look.fit < 0.15 || sides.length < 3) { watch.over = watch.poor = true; return }
   watch.size = Math.max(6 * watch.unit, sides[Math.floor(sides.length * 0.85)])
   watch.tau = look.tau
 }
 
-export function judge(watch) {
-  if (watch.poor) return null
-  const look = grow(watch)
+export function judge(watch, look = watch.poor ? null : grow(watch)) {
   if (!look) return null
   const burst = { time: watch.time, x: watch.x, y: watch.y, ...look, rise: watch.seed.rise, start: startsSmall(watch), watch }
-  burst.points = points(burst)
+  burst.points = points(burst, watch.cone)
   return burst
 }
 
@@ -54,10 +45,12 @@ function startsSmall({ rays, unit, time }) {
   return all ? near / all : 0
 }
 
-// How much speaks for a burst; above 0 it is one. The numbers come from evenings made by the
-// program in test/, other ones than those of the test.
-function points(b) {
-  return 3.2 * Math.log(b.rise / 30) + 6.3 * b.fit + 3.9 * b.top - 3.1 * b.lean + 8.5 * Math.min(0.9, b.start) - 15.8
+// How much speaks for a burst; above 0 it is one. The numbers were learned from real films (nine, with
+// lamps, lit smoke, swings and crowds) and from evenings made by the program in test/, other ones than
+// those of the test. `cone`: how its light arrived, see arrive.js.
+function points({ rise, fit, top, lean, start }, { value, on, restless, before }) {
+  return 2.2 * Math.log(rise / 30) + 3.35 * fit + 4.4 * top - 0.85 * lean + 0.3 * Math.min(0.9, start) + 3.2 * value +
+    0.33 * Math.log((restless + 15) / (on + 15)) - 1.9 * Math.log(1 + before / 300) - 8.15
 }
 
 // What measuring needs later, and not more: about 30 pictures a second, and the colours added up
@@ -74,19 +67,30 @@ export function pack({ rays, unit, width, height }) {
   return { rays: views, dyes, unit, width, height }
 }
 
-// Two seeds of the same burst: keep the better one.
-export function alone(bursts) {
-  const list = [...bursts].sort((a, b) => b.points - a.points), out = []
-  for (const b of list) {
-    const twin = out.some(o => {
-      const x = o.x - b.x, y = o.y - b.y, away = Math.hypot(x, y)
-      if (Math.abs(o.time - b.time) > 0.13 || away > Math.max(9 * b.watch.unit, 0.45 * o.size)) return false
-      // Seen from a wrong middle a burst is lopsided, and leans towards the right one.
-      return away < 6 * b.watch.unit || (b.leanX * x + b.leanY * y) / away > 0.35 * away
-    })
-    if (!twin) out.push(b)
+// Two seeds of one burst: at the same moment, and one inside of the other.
+export function twins(a, b, unit) {
+  const late = Math.abs(a.time - b.time), away = Math.hypot(a.x - b.x, a.y - b.y) / unit
+  return (late < 0.12 && away < 60) || (late < 0.25 && away < Math.max(40, 0.7 * a.size / unit, 0.7 * b.size / unit))
+}
+
+// Light inside of a burst that opened a moment ago is mostly its own: stars that crackle, or change
+// their colour. The weaker it is beside the flash of that burst, the more has to speak for a new one.
+export function shaded(b, others, unit) {
+  let least = 0
+  for (const a of others) {
+    const late = b.time - a.time
+    if (late < 0.25 || late > 1.8 || Math.hypot(a.x - b.x, a.y - b.y) > 0.9 * Math.max(30 * unit, a.size)) continue
+    least = Math.max(least, 3 * Math.log(a.rise / b.rise))
   }
-  return out.sort((a, b) => a.time - b.time)
+  return b.points - least
+}
+
+// Every burst once.
+export function alone(bursts, unit) {
+  const best = [], out = []
+  for (const b of [...bursts].sort((p, q) => q.points - p.points)) if (!best.some(a => twins(a, b, unit))) best.push(b)
+  for (const b of best.sort((p, q) => p.time - q.time)) { const points = shaded(b, out, unit); if (points > 0) out.push({ ...b, points }) }
+  return out
 }
 
 export function grow(watch) {
@@ -145,7 +149,7 @@ function pick(rays, ages) {
   // Up to 20 pictures of the first 1.2 seconds, while there is light.
   const out = []
   let most = 0
-  for (let k = 0; k < rays.length && ages[k] < 1.2; k++) most = Math.max(most, rays[k].sum)
+  for (let k = 0; k < rays.length && ages[k] < 1.2; k++) if (ages[k] > 0.1) most = Math.max(most, rays[k].sum) // before that it can be a flash
   for (let k = 0; k < rays.length; k++) if (ages[k] >= 0.02 && ages[k] < 1.2 && rays[k].sum > most * 0.12) out.push(k)
   if (out.length <= 20) return out
   return Array.from({ length: 20 }, (_, i) => out[Math.round(i * (out.length - 1) / 19)])

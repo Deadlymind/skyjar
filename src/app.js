@@ -63,7 +63,8 @@ async function glaze() {
   canvas.addEventListener('webglcontextrestored', () => { clearTimeout(lost); delete document.body.dataset.flat; make(); sill.go(); document.body.dataset.glass = '' })
   await Promise.all([document.fonts.load('600 40px Outfit').catch(() => 0), example]) // for the paper labels
   make()
-  if (now.name === 'nothing') clear(); else furnish({ lid: now.name === 'example' && !calm })
+  // The still picture in index.html shows the jar closed, so the living one begins closed too: no second lid for a moment.
+  if (now.name === 'nothing') clear(); else furnish({ all: now.name === 'example' && !calm })
   paintNext()
 }
 function flatten() { document.body.dataset.flat = ''; delete document.body.dataset.glass; make(); paintNext(); if (['example', 'guest', 'kept', 'done'].includes(now.name)) draw({ focus: false }) }
@@ -97,9 +98,9 @@ function paint(since = null) {
 }
 
 // Puts on the sill what belongs there now: the chosen jar, and two others beside it.
-//   light: seconds until the rocket starts, less than zero for a burst that is open already; lid: it closes at once or before my eyes
+//   light: seconds until the rocket starts, less than zero for a burst that is open already; lid: it closes at once or before my eyes; all: the two beside light up one after the other
 let standing = null
-function furnish({ light = OPEN, lid = false } = {}) {
+function furnish({ light = OPEN, lid = false, all = lid } = {}) {
   const front = chosen(), beside = now.jar ? [] : now.beside ?? []
   standing = front?.id ?? null
   if (flat()) paint()
@@ -110,7 +111,7 @@ function furnish({ light = OPEN, lid = false } = {}) {
   for (const s of [0, 1, 2]) { if (s > beside.length) { sill.empty(s); continue } sill.tag(s, ...s ? [] : tagOf(front)); sill.lid(s, !s && lid, true) }
   if (lid) setTimeout(() => { if (standing === front.id) sill.lid(0, false) }, light < 0 ? 700 : 0)
   sill.light(0, light); bangFor(0, light + RISE)
-  beside.forEach((_, k) => { if (calm) sill.light(k + 1); else if (lid) sill.light(k + 1, light < 0 ? 1.1 + 2.5 * k : k ? 1.6 : -RISE - 0.2) })
+  beside.forEach((_, k) => { if (calm) sill.light(k + 1); else if (all) sill.light(k + 1, light < 0 ? 1.1 + 2.5 * k : k ? 1.6 : -RISE - 0.2) })
 }
 const clear = () => { standing = null; if (sill) document.body.dataset.glass = ''; if (sill && !sill.jars.length) sill.show([{ kind: 'round' }]); for (const s of [0, 1, 2]) sill?.empty(s); if (flat()) paint() }
 // Another burst in the front jar: the jar turns once and shows it.

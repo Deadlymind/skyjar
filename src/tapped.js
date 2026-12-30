@@ -46,14 +46,24 @@ export function lookAt({ pictures, width, time, x, y, r = 0 }) {
   const spread = i => Math.max(before[i], before[i - 1] ?? 0, before[i + 1] ?? 0, before[i - side] ?? 0, before[i + side] ?? 0) // a lamp may shake by a pixel
 
   // ---- the ring ----
+  // One picture may show the burst while it is small, dark for a moment, or beside another one. So
+  // five of them are asked, and the ring in the middle of the answers counts.
   let mx = 0, my = 0, radius = r
   if (!r) {
-    const spots = []
-    each(at, place(at), (i, q, d) => { const w = fresh(d, q, i); if (w) spots.push([i % side - R, Math.floor(i / side) - R, w]) })
-    radius = 0.1 * long
+    const near = late => pictures.reduce((a, b) => Math.abs(b.time - opened - late) < Math.abs(a.time - opened - late) ? b : a)
+    const rings = [at, ...[0.25, 0.45, 0.65, 0.85].map(near)].map(ringOf).sort((a, b) => a.radius - b.radius)
+    const best = rings[2].radius > 0.05 * long ? rings[2] : rings.find(o => o.radius > 0.05 * long) ?? rings[4]
+    mx = best.mx; my = best.my; radius = Math.max(0.018 * long, best.radius)
+  }
+  // The ring that fits the new light of one picture.
+  function ringOf(p) {
+    const spots = [], step = 3 * unit
+    let mx = 0, my = 0, radius = 0.1 * long
+    each(p, place(p), (i, q, d) => { const w = fresh(d, q, i); if (w) spots.push([i % side - R, Math.floor(i / side) - R, w]) })
+    if (spots.length < 12) return { mx, my, radius: 0 }
     for (let round = 0; round < 6; round++) {
       // How much new light stands how far from the middle? The burst ends where nearly nothing comes any more.
-      const step = 3 * unit, rings = new Float64Array(Math.ceil(R * 1.5 / step))
+      const rings = new Float64Array(Math.ceil(R * 1.5 / step))
       for (const [a, b, w] of spots) rings[Math.floor(Math.hypot(a - mx, b - my) / step)] += w
       const dense = rings.map((v, k) => v / (2 * k + 1)), top = Math.max(...dense.slice(0, 1 + Math.ceil(0.5 * R / step)))
       if (!(top > 0)) break
@@ -70,7 +80,7 @@ export function lookAt({ pictures, width, time, x, y, r = 0 }) {
       const far = Math.hypot(a / n, b / n), hold = Math.min(1, 0.4 * radius / (far || 1))
       mx = a / n * hold; my = b / n * hold
     }
-    radius = Math.max(0.018 * long, radius)
+    return { mx, my, radius }
   }
 
   // ---- its colours ----

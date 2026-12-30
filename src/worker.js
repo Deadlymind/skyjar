@@ -1,10 +1,13 @@
 // The heavy work, beside the page: the finder for the pictures and the ear for the sound.
 // Where a browser has no module workers, reader.js calls `handle` in the page itself.
 
-import { lookAt, watchShow } from './finder.js'
+import { watchShow } from './finder.js'
+import { heights } from './heights.js'
 import { listen } from './sound.js'
+import { lookAt } from './tapped.js'
+import { watchLight } from './why.js'
 
-let show = null, first = null, answer = null
+let show = null, light = null, answer = null, seen = null, look = null
 const plain = ({ bursts, places }) => ({ bursts, places })
 
 export function handle(m) {
@@ -13,29 +16,25 @@ export function handle(m) {
       const { bangs, length } = listen(m.sound, m.rate)
       return { bangs: bangs.map(({ time, force, like }) => ({ time, force, like })), length, wave: heights(m.sound, 420) }
     }
-    case 'start': show = watchShow(m.width, m.height); first = answer = null; return {}
-    case 'picture': { const shift = show.picture(new Uint8ClampedArray(m.data), m.time); return { shift, news: show.news() } }
-    case 'end': first = answer = show.end(m); show = null; return plain(answer)
-    case 'tapped': { // `shift`: how far the hand has moved since the first picture
-      const look = lookAt(m), same = b => Math.abs(b.time - look.time) < 0.1 && Math.hypot(b.x - look.x, b.y - look.y) < 0.12 * m.width
-      look.x -= m.shift[0]; look.y -= m.shift[1]
-      if (!answer.bursts.some(same)) first = answer = answer.add(look)
-      return { ...plain(answer), at: answer.bursts.findIndex(same) }
+    case 'start': show = watchShow(m.width, m.height); light = watchLight(m.width, m.height); answer = null; return {}
+    case 'picture': { const data = new Uint8ClampedArray(m.data), shift = show.picture(data, m.time); light.picture(data, m.time); return { shift, news: show.news() } }
+    case 'end': answer = show.end(m); show = null; return { ...plain(answer), why: light.end() }
+    // A person shows a burst. The pictures come once, then the ring can change.
+    case 'look':
+      if (m.pictures) seen = { width: m.width, pictures: m.pictures.map(p => ({ ...p, data: new Uint8ClampedArray(p.data) })) }
+      look = lookAt({ ...seen, time: m.time, x: m.x, y: m.y, r: m.r })
+      return { look }
+    case 'add': { // if it is one that is known already, `same` says which
+      const same = answer.bursts.findIndex(b => Math.abs(b.time - look.time) < 0.14 && Math.hypot(b.x - look.x, b.y - look.y) < Math.max(0.6 * look.radius, 0.05 * seen.width))
+      if (same >= 0) return { ...plain(answer), at: same, same: true }
+      answer = answer.add(look)
+      return { ...plain(answer), at: answer.bursts.findIndex(b => b.tapped && b.time === look.time) }
     }
+    case 'drop': // one that is none
+      if (!answer.drop) return { ...plain(answer), stays: true }
+      answer = answer.drop(m.burst); return plain(answer)
     case 'pick': answer = answer.pick(answer.bursts[m.burst], m.delay); return plain(answer)
-    case 'again': answer = first; return plain(answer)
   }
-}
-
-function heights(sound, n) {
-  const out = new Array(n), step = sound.length / n
-  let most = 0
-  for (let i = 0; i < n; i++) {
-    let top = 0
-    for (let k = Math.floor(i * step), end = Math.floor((i + 1) * step); k < end; k += 3) { const v = Math.abs(sound[k]); if (v > top) top = v }
-    out[i] = top; if (top > most) most = top
-  }
-  return out.map(v => most > 1e-5 ? Math.round(100 * v / most) / 100 : 0)
 }
 
 if (typeof WorkerGlobalScope !== 'undefined' && self instanceof WorkerGlobalScope) {

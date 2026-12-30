@@ -1,0 +1,19 @@
+// The finder sees every light that opens, in a real show also the many small ones that come out of a
+// large burst. Which of them are worth a jar? The large and sure ones, a dozen at most.
+//
+//   small(bursts) -> the set of those that are only a part of another one, or too many
+
+const MOST = 12
+
+export function small(bursts) {
+  const weight = b => (b.radius || 1) * (0.25 + 0.75 * (b.sure ?? 1)) * (b.tapped ? 100 : 1), order = [...bursts].sort((a, b) => weight(b) - weight(a)), good = [], out = new Set()
+  for (const b of order) {
+    const part = !b.tapped && good.some(a => {
+      const late = b.time - a.time, far = Math.hypot(b.x - a.x, b.y - a.y)
+      // The stars of a burst burst themselves, inside of it and soon after it. And one burst can be seen twice.
+      return (b.radius < 0.62 * a.radius && late > -0.15 && late < 1.6 && far < 1.1 * a.radius) || (Math.abs(late) < 0.3 && far < 0.45 * a.radius)
+    })
+    if (part || (good.length >= MOST && !b.tapped)) out.add(b); else good.push(b)
+  }
+  return out
+}

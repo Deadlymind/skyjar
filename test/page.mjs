@@ -17,9 +17,19 @@ const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..'), r
 for (const tool of ['tools/page.mjs', 'tools/offline.mjs']) console.log(execFileSync(process.execPath, [path.join(root, tool), '--check'], { encoding: 'utf8' }).trim())
 
 // Every sentence is used somewhere.
-const code = readdirSync(path.join(root, 'src')).filter(f => f !== 'words.js').map(f => read('src/' + f)).join('\n') + read('index.html') + read('tools/page.mjs')
+const code = readdirSync(path.join(root, 'src')).filter(f => f !== 'words.js').map(f => read('src/' + f)).join('\n') + read('index.html') + read('404.html') + read('tools/page.mjs') + read('tools/share.html')
 const unused = Object.keys(words).filter(key => !new RegExp(`['".\`]${key}(['".\`]|\\b)`).test(code))
 assert.deepEqual(unused, [], 'sentences that nobody ever sees')
+
+// Every count and each measurement uses the same formatting in the UI and in exports.
+const { say } = await import('../src/words.js')
+const { roughly } = await import('../src/look.js')
+assert.equal(say('shelfAdded', { n: 1 }), 'Added one jar.')
+assert.equal(say('shelfAdded', { n: 2 }), 'Added 2 jars.')
+assert.equal(roughly(994.99), '990 m')
+assert.equal(roughly(995), '1.0 km')
+assert.equal(say('temperature', { value: -4 }), '-4 °C')
+assert.equal(say('tell', { name: '// The page offers{distance}', distance: 'next' }), '// The page offers{distance}. next')
 
 // The page offers at most twelve bursts, never the whole sky as one, and always those that a person has shown.
 const burst = (time, radius, more = {}) => ({ time, x: 40 + 20 * (time % 9), y: 60, radius, sure: 0.9, ...more })

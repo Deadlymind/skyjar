@@ -1,3 +1,9 @@
+export function turnJar() {
+  if (!skyjar.sill) return
+  document.querySelector('#sill').dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight' }))
+  if (!skyjar.sill.jars[0].push && !skyjar.sill.jars[0].turn) throw new Error('The arrow key did not turn the jar')
+}
+
 // Runs unchanged in the short local probe and in hosted browser tests.
 export async function shelfJourney() {
   const { linkOf, card } = await import('/src/share.js')

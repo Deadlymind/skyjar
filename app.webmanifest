@@ -1,7 +1,7 @@
 {
   "name": "SkyJar",
   "short_name": "SkyJar",
-  "description": "Film a firework, keep it in a jar. The app listens how late the bang comes and tells you how far away each burst was.",
+  "description": "Film a firework, keep it in a jar. Match light and sound to estimate the distance.",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",

@@ -15,7 +15,7 @@ import { blobOf, card, clip, jarFrom, linkOf, picture } from './share.js'
 import { shelf } from './shelf.js'
 import { hush, piece, playBang, speaker } from './speaker.js'
 import { Steps } from './steps.js'
-import { capital, say, tested, words } from './words.js'
+import { capital, decimal, format, listOf, locale, say, tested, words } from './words.js'
 import { REAL, small } from './worth.js'
 
 const $ = (q, from = document) => from.querySelector(q)
@@ -82,7 +82,7 @@ function make() {
     sill.side = !upright.matches
     const lid = now.name === 'nothing' ? 58 : 0 // an open lid needs room as well
     // Above the lid stands the headline, in a wide window with some air (the still picture is made with the same share).
-    sill.free = (upright.matches && top ? Math.max(top.getBoundingClientRect().bottom - canvas.getBoundingClientRect().top + 14, canvas.clientWidth > 600 ? 0.33 * canvas.clientHeight : 0) : low.matches ? 14 : 84) + lid
+    sill.clearance = (upright.matches && top ? Math.max(top.getBoundingClientRect().bottom - canvas.getBoundingClientRect().top + 14, canvas.clientWidth > 600 ? 0.33 * canvas.clientHeight : 0) : low.matches ? 14 : 84) + lid
     sill.resize()
   }
   if (flat()) paint()
@@ -121,7 +121,7 @@ function furnish({ light = OPEN, lid = false, all = lid } = {}) {
 }
 const clear = () => { standing = null; if (sill) document.body.dataset.glass = ''; if (sill && !sill.jars.length) sill.show([{ kind: 'round' }]); for (const s of [0, 1, 2]) sill?.empty(s); if (flat()) paint() }
 // Another burst in the front jar: the jar turns once and shows it.
-function put(b, tag = tagOf(b)) { standing = b.id; sill?.swap(0, b, tag); if (flat()) paint(performance.now()) }
+function put(b, tag = tagOf(b)) { document.body.dataset.playing = ''; standing = b.id; sill?.swap(0, b, tag); if (flat()) paint(performance.now()) }
 
 // ---- bursts, ready to be shown ----
 const known = (b, evening) => b.from === 'person' || (b.from === 'bang' && b.distanceSure >= (evening.picked ? AFTER : SURE))
@@ -137,15 +137,15 @@ export function dress(burst, at, evening) {
     const size = metres(burst, burst.distance, view)
     if (burst.radiusSure >= 0.7) b.wide = size.wide
     if (size.high !== null && size.high > 15) b.high = size.high
-    b.late = say('seconds', { t: b.delay.toFixed(1) })
+    b.late = say('seconds', { t: decimal(b.delay) })
   }
   b.date = evening.date; b.id = `${evening.key}/${key}`
   return b
 }
-const dateOf = date => date ? new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'long', year: 'numeric' }).format(date) : ''
+const dateOf = date => date ? new Intl.DateTimeFormat(locale, { day: 'numeric', month: 'long', year: 'numeric' }).format(date) : ''
 // What stands on the paper label of a jar. In a narrow window it is too small for the date.
 const tagOf = b => labelOf(b).slice(0, canvas.clientWidth < 520 ? 2 : 3)
-const labelOf = b => { const far = b.distance && roughly(b.distance), wide = b.wide && roughly(b.wide), date = dateOf(b.date); return b.own ? [b.own, far ? `${far} ${say('away')}` : b.name, date] : far ? [far, wide ? say('awayWide', { wide }) : say('away'), date] : [b.name, date] }
+const labelOf = b => { const far = b.distance && roughly(b.distance), wide = b.wide && roughly(b.wide), date = dateOf(b.date); return b.own ? [b.own, far ? say('spotFar', { far }) : b.name, date] : far ? [far, wide ? say('awayWide', { wide }) : say('away'), date] : [b.name, date] }
 
 // The bursts of an evening, with distances for the cold that the visitor gave.
 function take(evening, { bursts, noisy } = evening) {
@@ -155,7 +155,7 @@ function take(evening, { bursts, noisy } = evening) {
 function showEvening(evening, { quiet = false, keep = false } = {}) {
   now.evening = evening
   evening.shown = evening.bursts.map((b, i) => dress(b, i, evening)).filter(b => !evening.gone?.has(b.key) && !(b.maybe && evening.decided))
-  line.show({ fresh: !keep, head: null, length: evening.length, wave: evening.wave ?? [], bangs: evening.bangs ?? [], bursts: evening.shown.map(b => ({ ...b, name: b.maybe ? say('spotMaybe', { t: b.time.toFixed(1) }) : say('spot', { name: b.own || b.name, t: b.time.toFixed(1), far: b.distance ? say('spotFar', { far: roughly(b.distance) }) : say('unknown') }) })) }, { quiet })
+  line.show({ fresh: !keep, head: null, length: evening.length, wave: evening.wave ?? [], bangs: evening.bangs ?? [], bursts: evening.shown.map(b => ({ ...b, name: b.maybe ? say('spotMaybe', { t: decimal(b.time) }) : say('spot', { name: b.own || b.name, t: decimal(b.time), far: b.distance ? say('spotFar', { far: roughly(b.distance) }) : say('unknown') }) })) }, { quiet })
 }
 const tornText = torn => say('torn', { n: Math.max(1, Math.round(torn)) })
 const chosen = () => now.jar ?? now.evening?.shown?.[now.chosen]
@@ -170,11 +170,11 @@ function decide(done, i) {
 // The words for one jar: how far, how large.
 function farText(b) {
   const deaf = now.jar ? null : now.evening?.deaf
-  if (b.distance) return say(b.from === 'person' ? 'farPicked' : 'far', { far: capital(roughly(b.distance)), late: b.delay.toFixed(1) })
+  if (b.distance) return say(b.from === 'person' ? 'farPicked' : 'far', { far: capital(roughly(b.distance)), late: decimal(b.delay) })
   return now.jar ? '' : deaf === 'silent' ? say('farSilent') : deaf ? say('farStrange') : now.evening?.denied?.has(b.key) ? say('farDenied') : now.evening?.given ? say('farHeard') : now.evening?.noisy ? say('farNoisy') : b.choices?.length ? say('farNone') : say('farNoBang')
 }
 const sizeText = b => b.wide && b.high ? say('wideHigh', { wide: roughly(b.wide), high: roughly(b.high) }) : b.wide ? say('wide', { wide: roughly(b.wide) }) : b.high ? say('high', { high: roughly(b.high) }) : ''
-function tell(b) { $('#tell').textContent = b ? `${b.own || b.name}. ${farText(b)}` : '' }
+function tell(b) { $('#tell').textContent = b ? say('tell', { name: b.own || b.name, distance: farText(b) }) : '' }
 
 function choose(i, { swap = true, redraw = true } = {}) {
   now.chosen = i; now.jar = null
@@ -231,7 +231,7 @@ function draw({ focus = true } = {}) {
     },
     trouble: () => { const [title, text] = words.trouble[now.why] ?? words.trouble.broken; return [head(title), h('p', { className: 'lead' }, text), h('div', { className: 'go' }, openButton('main', 'another'), before ? button('second', say(open(before.evening) ? 'backToFilm' : 'backToJars'), back) : now.why === 'example' ? null : button('second', say('example'), seeExample)), now.evening.made && !now.jar ? madeNote() : null] },
     guest: () => [
-      head(b.own || say('guestHead')), h('p', { className: 'lead' }, [b.own ? b.name + '.' : '', say('guestText'), farText(b), sizeText(b)].filter(Boolean).join(' ')),
+      head(b.own || say('guestHead')), h('p', { className: 'lead' }, [b.own ? say('statement', { text: b.name }) : '', say('guestText'), farText(b), sizeText(b)].filter(Boolean).join(' ')),
       h('div', { className: 'go' }, openButton('main', 'guestOwn'), soundButton()),
       h('div', { className: 'links' }, now.kept ? h('p', { className: 'made' }, say('guestKept')) : link('guestKeep', () => {
         const id = 'link/' + Date.now()
@@ -242,7 +242,7 @@ function draw({ focus = true } = {}) {
         status(say(now.kept ? 'guestKept' : 'notKept'))
       })), flatNote(),
     ],
-    kept: () => [head(b.own || b.name), h('p', { className: 'lead' }, [b.own ? `${b.name}.` : '', b.distance ? farText(b) : '', sizeText(b), dateOf(b.date) ? `${dateOf(b.date)}.` : ''].filter(Boolean).join(' ')), h('div', { className: 'go' }, button('main', say('send'), () => step('send'), {}, icon('send')), soundButton()), now.fix ? kinds(b) : null, h('div', { className: 'links' }, link(b.own ? 'rename' : 'name', () => step('name')), now.fix ? null : link('kind', fix), before ? backLink(before) : null, link('another', () => file.click())), flatNote()],
+    kept: () => [head(b.own || b.name), h('p', { className: 'lead' }, [b.own ? say('statement', { text: b.name }) : '', b.distance ? farText(b) : '', sizeText(b), dateOf(b.date) ? say('statement', { text: dateOf(b.date) }) : ''].filter(Boolean).join(' ')), h('div', { className: 'go' }, button('main', say('send'), () => step('send'), {}, icon('send')), soundButton()), now.fix ? kinds(b) : null, h('div', { className: 'links' }, link(b.own ? 'rename' : 'name', () => step('name')), now.fix ? null : link('kind', fix), before ? backLink(before) : null, link('another', () => file.click())), flatNote()],
   }
   const parts = draws[name]().flat().filter(Boolean)
   if ((name === 'guest' && now.giftFailed) || (name === 'kept' && now.changeFailed)) {
@@ -310,7 +310,7 @@ const steps = new Steps({ save, show })
 
 // The frame for film and pictures.
 const stage = (...kids) => h('div', { className: 'stage', style: `--ratio: ${(now.film?.wide ?? 16) / (now.film?.high ?? 9)}` }, ...kids)
-const clock = s => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`
+const clock = s => say('timer', { minutes: Math.floor(s / 60), seconds: format(Math.floor(s % 60)).padStart(2, format(0)) })
 
 // ---- one finished jar ----
 function soundButton() { return button('second', say(now.sound ? 'soundOn' : 'soundOff'), e => { now.sound = !now.sound; e.currentTarget.setAttribute('aria-pressed', String(now.sound)); e.currentTarget.lastChild.textContent = say(now.sound ? 'soundOn' : 'soundOff'); $('use', e.currentTarget).setAttribute('href', now.sound ? '#i-loud' : '#i-quiet'); if (now.sound) again(0); else hush() }, { 'aria-pressed': String(now.sound), id: 'sound' }, icon(now.sound ? 'loud' : 'quiet')) }
@@ -318,7 +318,7 @@ function drawDone(b) {
   const { evening } = now, n = evening.shown.length, hears = now.film?.sound && evening.length - b.time > 0.6, first = hears && !b.distance, far = now.film && evening.shown.some(b => b.distance)
   return [
     head(b.own || b.name),
-    h('div', { className: 'facts' }, h('p', { className: 'lead' }, [b.own ? `${b.name}.` : '', farText(b), sizeText(b)].filter(Boolean).join(' '))),
+    h('div', { className: 'facts' }, h('p', { className: 'lead' }, [b.own ? say('statement', { text: b.name }) : '', farText(b), sizeText(b)].filter(Boolean).join(' '))),
     h('div', { className: 'go' }, first ? button('main', say('hear'), () => startEar(now.chosen), {}, icon('loud')) : button('main', say('send'), () => step('send'), {}, icon('send')), soundButton()),
     now.fix ? [kinds(b), h('div', { className: 'links' }, hears && !first ? link('hearAgain', () => startEar(now.chosen)) : null, far && evening.view.ground !== null ? link('exactAgain', () => startExact()) : null, now.film ? link('look', () => { steps.on(); startCheck(now.chosen) }) : null)] : null,
     h('div', { className: 'links' }, link(b.own ? 'rename' : 'name', () => step('name')), far && evening.view.ground === null ? link('exact', () => startExact()) : null, now.fix ? null : link('fix', fix), first ? link('send', () => step('send')) : null, link('another', () => file.click())),
@@ -375,7 +375,7 @@ function bangFor(slot, after) {
 }
 function again(slot, after = 0) {
   sill?.light(slot, after)
-  if (flat()) { paint(performance.now()); bangFor(slot, 0) } else bangFor(slot, after + RISE)
+  if (flat()) { document.body.dataset.playing = ''; paint(performance.now()); bangFor(slot, 0) } else bangFor(slot, after + RISE)
 }
 for (const n of ['click', 'keydown']) canvas.addEventListener(n, e => { if (flat() && !sill && (n === 'click' || e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); again(0) } })
 
@@ -524,7 +524,9 @@ async function reading(from, to, mine) {
       paces.push([t, time]); if (paces.length > 24) paces.shift() // the last seven seconds
       const [t0, time0] = paces[0], pace = (time - time0) / Math.max(0.5, (t - t0) / 1000), left = Math.ceil((length - time) / Math.max(0.05, pace))
       const n = worthy(live).filter(b => !b.maybe).length
-      far.textContent = [n ? say('readingFound', { n }) : '', time > 1.5 ? left > 2 ? say('toGo', { s: left > 20 ? Math.ceil(left / 5) * 5 : left }) : say('nearly') : ''].filter(Boolean).map((s, i) => i ? s : capital(s)).join(', ')
+      const seen = n ? say('readingFound', { n }) : ''
+      const remaining = time > 1.5 ? left > 2 ? say('toGo', { s: left > 20 ? Math.ceil(left / 5) * 5 : left }) : say('nearly') : ''
+      far.textContent = seen && remaining ? say('progress', { seen, remaining }) : capital(seen || remaining)
     },
     news: list => { if (mine === turn) for (const n of list) arrive(n, live, evening) },
     fresh: () => { live.clear(); shifts.length = 0; paces.splice(0, paces.length, [performance.now(), 0]); if (mine === turn) { line.show({ bursts: [], head: 0 }); $('.stage', panel)?.replaceChildren(film.video) } },
@@ -663,7 +665,7 @@ function watch(i, tour = false) {
   const b = chosen()
   if (!b) return
   line.choose(i); tell(b)
-  $('#which').textContent = b.maybe ? say('checkMaybe', { t: b.time.toFixed(1) }) : say('checkWhich', { name: b.name, t: b.time.toFixed(1) })
+  $('#which').textContent = b.maybe ? say('checkMaybe', { t: decimal(b.time) }) : say('checkWhich', { name: b.name, t: decimal(b.time) })
   const keep = $('#keep'); if (keep) keep.style.visibility = b.maybe ? '' : 'hidden' // the other two stay at their places
   round.each = t => { const [, sx, sy] = shiftAt(evening, t - from); ring.set({ x: (b.x + sx) / k, y: (b.y + sy) / k, r: Math.max(0.02, b.radius * 1.1 / k) }) }
   round.over = n => { if (now.tour && n > 1 && evening.shown.length > 1) watch((now.chosen + 1) % evening.shown.length, true) }
@@ -726,7 +728,7 @@ function drawBurst() {
   const at = () => Number(range.value), title = head(say(fixing ? 'ringHead' : 'tapBurstHead')), text = h('p', { className: 'lead' }, say(fixing ? 'ringText' : 'tapBurstText')), label = h('output', { className: 'made' })
   const keep = button('main', say('ringKeep'), done, { disabled: !fixing }), note = h('p', { className: 'over', hidden: true }, say('tapBurstWait'))
   const put = (soft = false) => { const [, sx, sy] = shiftAt(evening, at()); ring.set(look && { x: (look.x + sx) / k, y: (look.y + sy) / k, r: look.radius / k }, soft) }
-  const mark = () => { label.textContent = say('seconds', { t: at().toFixed(1) }); line.show({ head: at() }); put() }
+  const mark = () => { label.textContent = say('seconds', { t: decimal(at()) }); line.show({ head: at() }); put() }
   const show = () => { const want = at(); halt(); range.value = want; video.currentTime = from + want; mark() }
   const sign = () => { $('use', play).setAttribute('href', runs ? '#i-pause' : '#i-play'); play.setAttribute('aria-label', say(runs ? 'filmStop' : 'filmPlay')) }
   const halt = () => { video.pause(); if (runs) { runs = false; range.value = video.currentTime - from; sign() } }
@@ -793,7 +795,7 @@ async function startEar(i, { second = false, again = false } = {}) {
   const a = Math.max(0, b.time - 0.9), z = Math.min(evening.length, b.time + most + 0.5), { sound, rate } = film
   line.pull({
     i, delay: now.ear.delay, least: 0.06, most, from: a, to: z, bangs, wave: heights(sound.subarray(Math.round(a * rate), Math.round(z * rate)), 700), label: say('earSlider'), off: true,
-    text: d => say('earLate', { t: d.toFixed(1), far: roughly(d * speedOfSound(evening.celsius)) }), time: () => now.loop?.time() ?? null,
+    text: d => say('earLate', { t: decimal(d), far: roughly(d * speedOfSound(evening.celsius)) }), time: () => now.loop?.time() ?? null,
     move: d => { now.ear.delay = d; now.loop?.move(d); earFar() },
   })
   const pictures = await film.cut(from + Math.max(0, b.time - 0.8), from + Math.min(evening.length, b.time + 2.3), 480)
@@ -865,11 +867,11 @@ function drawExact() {
   const range = h('input', { type: 'range', min: 0, max: 1, step: 0.005, value: 1 - start, className: 'upright', 'aria-label': say('exactLine'), oninput: () => set(1 - Number(range.value)) })
   const pull = e => { const r = picture.getBoundingClientRect(); set(Math.max(0, Math.min(1, (e.clientY - r.top) / r.height))) }
   picture.addEventListener('pointerdown', e => { e.preventDefault(); picture.setPointerCapture(e.pointerId); pull(e) }); picture.addEventListener('pointermove', e => { if (picture.hasPointerCapture(e.pointerId)) pull(e) })
-  const cold = h('output', {}, `${evening.celsius} °C`), warmer = by => async () => { evening.celsius = Math.max(-40, Math.min(45, evening.celsius + by)); cold.textContent = `${evening.celsius} °C`; take(evening); show() }
+  const cold = h('output', {}, say('temperature', { value: evening.celsius })), warmer = by => async () => { evening.celsius = Math.max(-40, Math.min(45, evening.celsius + by)); cold.textContent = say('temperature', { value: evening.celsius }); take(evening); show() }
   show()
   return cinema(h('div', { className: 'stage', style: `--ratio: ${still.width / still.height}` }, picture, range), [
     head(say('exactHead')), h('p', { className: 'lead' }, say('exactText')),
-    h('div', { className: 'row' }, h('div', { className: 'choice', role: 'radiogroup', 'aria-label': say('exactZoom') }, [0.5, 1, 2, 3].map(z => h('label', {}, h('input', { type: 'radio', name: 'zoom', value: z, checked: z === view.zoom, onchange: () => { view.zoom = z; show() } }), h('span', {}, z + 'x')))), h('div', { className: 'cold', role: 'group', 'aria-label': say('exactCold') }, button('step', '−', warmer(-1), { 'aria-label': say('exactColder') }), cold, button('step', '+', warmer(1), { 'aria-label': say('exactWarmer') }))),
+    h('div', { className: 'row' }, h('div', { className: 'choice', role: 'radiogroup', 'aria-label': say('exactZoom') }, [0.5, 1, 2, 3].map(z => h('label', {}, h('input', { type: 'radio', name: 'zoom', value: z, checked: z === view.zoom, onchange: () => { view.zoom = z; show() } }), h('span', {}, say('magnification', { value: z }))))), h('div', { className: 'cold', role: 'group', 'aria-label': say('exactCold') }, button('step', '−', warmer(-1), { 'aria-label': say('exactColder') }), cold, button('step', '+', warmer(1), { 'aria-label': say('exactWarmer') }))),
     live, h('div', { className: 'go' }, button('main', say('exactDone'), () => { const i = now.chosen; keepAll(); steps.back(isDone); finished(i, 'done') })),
   ])
 }
@@ -933,7 +935,7 @@ function drawShelf() {
     const c = h('canvas', { width: 480, height: 600, 'aria-hidden': 'true' }); Object.assign(c, { jar, pane: i })
     looker ? looker.observe(c) : (wanted.push(c), paintNext())
     return h('div', { className: 'pane', role: 'listitem' }, h('button', { type: 'button', className: 'look', 'aria-label': say('shelfLight', { name: jarName(jar) }), onclick: () => openKept(jar) }, c),
-      h('p', { className: 'title' }, jarName(jar)), h('p', { className: 'quiet' }, [jar.distance ? roughly(jar.distance) : '', dateOf(jar.date)].filter(Boolean).join(', ')),
+      h('p', { className: 'title' }, jarName(jar)), h('p', { className: 'quiet' }, listOf([jar.distance ? roughly(jar.distance) : '', dateOf(jar.date)])),
       h('button', { type: 'button', className: 'link', 'aria-label': say('shelfRemove', { name: jarName(jar) }), onclick: () => removeJar(jar) }, say('shelfTake')))
   }))
   row.scrollLeft = at
@@ -976,7 +978,7 @@ addEventListener('hashchange', openLink)
 
 // ---- sending ----
 const shares = matchMedia('(pointer: coarse)').matches && !!navigator.share
-const facts = b => ({ name: b.own || b.name, far: [b.own ? b.name : '', b.distance ? `${roughly(b.distance)} ${say('away')}` : '', dateOf(b.date)].filter(Boolean).join(', '), tag: labelOf(b) })
+const facts = b => ({ name: b.own || b.name, far: listOf([b.own ? b.name : '', b.distance ? say('spotFar', { far: roughly(b.distance) }) : '', dateOf(b.date)]), tag: labelOf(b) })
 const fileName = b => `skyjar-${b.kind}${b.distance ? '-' + Math.round(b.distance / 10) * 10 + 'm' : ''}`
 async function savePicture(b) {
   try {
@@ -1065,6 +1067,6 @@ async function start() {
   window.ready = true
 }
 start()
-mountFrame(words, { pending: () => !!reel || ['opening', 'reading', 'name'].includes(now.name) || now.changeFailed || now.giftFailed })
+mountFrame(words, { languages: { en: say('english') }, pending: () => !!reel || ['opening', 'reading', 'name'].includes(now.name) || now.changeFailed || now.giftFailed })
 addEventListener('online', () => prepare().catch(() => 0))
 window.skyjar = { now, line, steps, choose, openFile, tested, get sill() { return sill } }

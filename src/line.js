@@ -1,3 +1,5 @@
+import { format, say } from './words.js'
+
 // The time line of a film: above the bursts as small flowers, below the sound, and a thread from
 // every light to its bang. The more a thread leans, the later the bang, the farther away the burst.
 //
@@ -177,7 +179,7 @@ export class Line {
     // Seconds, from the beginning of the film.
     const gap = [1, 2, 5, 10, 20].find(s => s / (b - a) * wide > 62) ?? 30
     g.fillStyle = '#aeb9e0'; g.font = '400 15px Outfit, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'alphabetic'
-    for (let s = Math.ceil(a / gap - 1e-6) * gap; s <= Math.min(b, length) + 1e-6; s += gap) g.fillText(s === 0 ? '0 s' : String(Math.round(s)), this.x(s), h - 8)
+    for (let s = Math.ceil(a / gap - 1e-6) * gap; s <= Math.min(b, length) + 1e-6; s += gap) g.fillText(s === 0 ? say('seconds', { t: s }) : format(Math.round(s)), this.x(s), h - 8)
 
     const inside = x => x > x0 - 30 && x < x1 + 30
     // Bangs that belong to nobody are short and pale.

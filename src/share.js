@@ -35,7 +35,7 @@ export function picture(Sill, b, { name, far, tag }, w = 1080, h = 1350, moment 
   return c
 }
 function words(g, w, h, { name, far }) {
-  const pad = w * 0.074, fit = (text, size, weight, y, ink) => { let s = size; do { g.font = `${weight} ${s}px Outfit, sans-serif`; s -= 2 } while (g.measureText(text).width > w - 2 * pad && s > 26); g.fillStyle = ink; g.fillText(text, pad, y); return s }
+  const pad = w * 0.074, fit = (text, size, weight, y, ink) => { let s = size; do { g.font = `${weight} ${s}px Outfit, sans-serif`; s -= 2 } while (g.measureText(text).width > w - 2 * pad && s > 26); g.fillStyle = ink; g.fillText(text, pad, y, w - 2 * pad); return s }
   g.textAlign = 'left'; g.textBaseline = 'alphabetic'
   const y = h / w > 1.5 ? h * 0.115 : h * 0.105, s = fit(name, 92, 500, y, '#f2f4ff')
   // What it was: in one line, or in two when that would become small.

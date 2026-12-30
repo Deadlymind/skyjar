@@ -1,3 +1,5 @@
+import { decimal, say } from './words.js'
+
 // From the numbers of the finder to what people see and read: inks, colour words, rounded lengths.
 
 const NAMES = [[12, 'red'], [22, 'orange'], [44, 'gold'], [66, 'yellow'], [160, 'green'], [200, 'turquoise'], [250, 'blue'], [292, 'violet'], [345, 'pink'], [361, 'red']]
@@ -21,4 +23,6 @@ export function inksOf(colours) {
 }
 
 // Lengths as people say them: 640 m, 1.2 km. Nothing here is known to the metre.
-export const roughly = (metres, step = 10) => metres >= 995 ? `${(metres / 1000).toFixed(1)} km` : `${Math.max(step, Math.round(metres / step) * step)} m`
+export const roughly = (metres, step = 10) => metres >= 995
+  ? say('kilometres', { value: decimal(metres / 1000) })
+  : say('metres', { value: Math.max(step, Math.round(metres / step) * step) })

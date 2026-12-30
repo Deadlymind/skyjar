@@ -242,7 +242,7 @@ export class Sill {
     if (this.clock > last - 0.2) { this.round = (this.round ?? 0) + 1; this.again(0); this.lit?.(0); }
   }
   // Where things stand. `this.bare`: no jars for a while, a film stands there. Wide pages have the words at the left, upright ones above the front jar:
-  // `this.free` says how many pixels at the top belong to words. The front jar is as large as fits.
+  // `this.clearance` says how many pixels at the top belong to words. The front jar is as large as fits.
   resize() {
     const own = this.fixed, b = own ? { width: own.w, height: own.h } : this.canvas.getBoundingClientRect(), dpr = own ? 1 : Math.min(2, devicePixelRatio || 1) * (this.ease ?? 1), w = Math.max(1, Math.round(b.width)), h = Math.max(1, Math.round(b.height)), k = w / h, wide = !own && (this.side ?? k > 1.2); this.wide = wide; // `side`: the words stand beside the jar, not above it
     if (w < 8 || h < 8) return; // not on the page right now
@@ -254,7 +254,7 @@ export class Sill {
       return (1 - v.set(0, 2.44 * 1.06, 0.2).project(c).y) / 2 * h; // the top of the front lid in pixels
     };
     let high = own?.high ?? (wide ? 4.3 : Math.max(3.35 / k, 3.7)); frame(high);
-    if (!own) for (let step = 0; step < 60 && frame(high) < (this.free ?? 0); step++) high *= 1.02;
+    if (!own) for (let step = 0; step < 60 && frame(high) < (this.clearance ?? 0); step++) high *= 1.02;
     this.shared.world.value.copy(c.matrixWorldInverse); this.shared.eye.value.copy(c.position);
     // Very wide and low windows show all three jars, others the first two and a part of the third.
     const half = (high / 2) * k, x0 = half - 4.3 > 0.15 * half ? half - 4.3 : half * 0.33, spots = wide ? [[x0, 0.35, 1.06], [Math.min(half * 0.88, x0 + 1.95), -0.9, 0.74], [x0 + 3.5, -1.5, 0.66]] : [[0, 0.2, 1.05], [Math.max(half * 0.98, 1.5), -1.6, 0.74], [-Math.max(half * 1.02, 1.55), -1.9, 0.64]];

@@ -1,5 +1,23 @@
 // Every word that a visitor can see stands here, so that other languages can follow.
-export const words = {
+const en = {
+  description: 'Open a firework film and match the flash to the bang. Estimate the distance and keep each burst in a glass jar. Free and private.',
+  preview: 'The app listens how late the bang comes and tells you how far away each burst was.',
+  manifest: 'Film a firework, keep it in a jar. Match light and sound to estimate the distance.',
+  previewAlt: 'A golden willow lights a jar on the windowsill.',
+  missingTitle: 'This jar is empty. SkyJar',
+  missingHead: 'This jar is empty',
+  missingText: 'There is no page at this address.',
+  missingBack: 'Go to SkyJar',
+  metres: '{value} m',
+  kilometres: '{value} km',
+  timer: '{minutes}:{seconds}',
+  temperature: '{value} °C',
+  magnification: '{value}×',
+  tell: '{name}. {distance}',
+  statement: '{text}.',
+  progress: '{seen}, {remaining}',
+  pictureTrack: 'Picture',
+  soundTrack: 'Sound',
   nameplate: 'SkyJar',
   newDesign: 'New design',
   language: 'Language',
@@ -14,6 +32,7 @@ export const words = {
   madeFilm: 'A computer program made this film, so nothing of it goes to your shelf.',
   drop: 'Drop the film here',
   dropHint: 'You can also drop a film anywhere on this page.',
+  english: 'English',
   skip: 'Skip to the tool',
   noScript: 'SkyJar runs inside your browser, as a program in JavaScript. Please switch it on for this page.',
   anew: 'The page reloaded. Open the film again to continue. Saved jars are on your shelf.',
@@ -247,7 +266,7 @@ export const words = {
     'Width and height are rounded and say "about". Nobody knows the lens of every phone.',
   ],
   testHead: 'How it was tested',
-  test: 'It was tried on films of four real fireworks that it had never seen. It found about 7 of 10 clear bursts, and about 8 of 10 that it was sure of were real. That is why it asks you. Nobody has measured the distances there, so those were tested with evenings that a computer program made: in {evenings} of them, {right} of {numbers} distances that it gave without asking were right, within five percent or 15 metres. In about half of these evenings it had to ask for your ear. Nobody has used it on a real evening yet. If yours goes wrong, please say so on GitHub.',
+  test: 'SkyJar found 18 of 26 clear bursts in four real films. In {evenings} computer-made evenings, {right} of {numbers} automatic distances were within 5% or 15 metres. Nobody measured distances in the real films or tried filming a show with SkyJar on a phone.',
   helpHead: 'How it works',
   helpOpen: 'Open a film. Choose a minute if the film is longer.',
   helpChoose: 'Check the rings around the bursts. Tap one we missed or take a wrong one away.',
@@ -260,9 +279,40 @@ export const words = {
 }
 export const tested = { evenings: 136, right: 233, numbers: 241 }
 
+// The diagnostic language wraps each table entry, including nested lists and labels.
+const marked = typeof document !== 'undefined' && new URLSearchParams(location.search).get('test') === 'words'
+function mark(value) {
+  if (typeof value === 'string') return '⟦' + value + '⟧'
+  if (Array.isArray(value)) return value.map(mark)
+  return Object.fromEntries(Object.entries(value).map(([key, text]) => [key, mark(text)]))
+}
+export const words = marked ? mark(en) : en
+export const locale = 'en-GB'
+const numbers = new Intl.NumberFormat(locale)
+const oneDecimal = new Intl.NumberFormat(locale, { minimumFractionDigits: 1, maximumFractionDigits: 1 })
+const plural = new Intl.PluralRules(locale)
+const units = new Intl.ListFormat(locale, { type: 'unit', style: 'short' })
+export const decimal = n => oneDecimal.format(n)
+export const format = n => numbers.format(n)
+export const listOf = items => units.format(items.filter(Boolean))
 export function say(key, values = {}) {
   let text = key.split('.').reduce((o, k) => o?.[k], words) ?? key
-  if (text && typeof text === 'object' && 'other' in text && typeof text.other === 'string' && 'one' in text) text = values.n === 1 ? text.one : text.other
-  return typeof text === 'string' ? text.replace(/\{(\w+)\}/g, (all, k) => values[k] ?? all) : text
+  if (text && typeof text === 'object' && 'other' in text && typeof text.other === 'string' && 'one' in text) text = text[plural.select(values.n)] ?? text.other
+  return typeof text === 'string' ? text.replace(/\{(\w+)\}/g, (all, k) => typeof values[k] === 'number' ? format(values[k]) : values[k] ?? all) : text
 }
-export const capital = text => text.charAt(0).toUpperCase() + text.slice(1)
+export const capital = text => text.charAt(0).toLocaleUpperCase(locale) + text.slice(1)
+
+if (marked) {
+  document.documentElement.dataset.marked = ''
+  for (const el of document.querySelectorAll('[data-zoom]')) el.textContent = say('magnification', { value: Number(el.dataset.zoom) })
+  for (const el of document.querySelectorAll('[data-say]')) el.textContent = say(el.dataset.say)
+  for (const el of document.querySelectorAll('[data-say-label]')) el.setAttribute('aria-label', say(el.dataset.sayLabel))
+  for (const el of document.querySelectorAll('[data-content]')) el.content = say(el.dataset.content)
+  for (const [i, el] of [...document.querySelectorAll('.tips li')].entries()) {
+    el.querySelector('h3').textContent = words.how[i][0]
+    el.querySelector('p').textContent = words.how[i][1]
+  }
+  document.querySelectorAll('#can p').forEach((el, i) => { el.textContent = words.can[i] })
+  if (document.querySelector('#tested')) document.querySelector('#tested').textContent = say('test', tested)
+  document.body.dataset.dropText = say('drop')
+}

@@ -5,15 +5,17 @@
 canvas { position: absolute; inset: 0; width: 1200px; height: 630px; } div { position: absolute; left: 64px; top: 0; height: 540px; width: 500px; display: grid; align-content: center; gap: 22px; }
 b { font-weight: 600; font-size: 31px; letter-spacing: -0.035em; } h1 { font-weight: 500; font-size: 68px; line-height: 1.02; letter-spacing: -0.038em; } p { text-wrap: balance; }
 </style>
-<canvas></canvas><div><b>SkyJar</b><h1>Film a firework. Keep it in a jar.</h1><p>The app listens how late the bang comes and tells you how far away each burst was.</p></div>
+<canvas></canvas><div><b></b><h1></h1><p></p></div>
 <script type="module">
 // The jars of the example evening, as the app shows them.
+import { say } from "../src/words.js";
+for (const [tag, key] of [["b","nameplate"],["h1","head"],["p","preview"]]) document.querySelector(tag).textContent = say(key);
 import { Sill } from "../src/sill.js";
 import { inksOf, roughly } from "../src/look.js";
 const example = await (await fetch("../example.json")).json(), dressed = (i) => { const b = example.bursts[i]; return { ...b, colors: inksOf(b.colours).colors, seed: Math.round(b.time * 1000) + 1 }; };
 await document.fonts.load("500 40px Outfit");
 const sill = new Sill(document.querySelector("canvas"), { still: true }), front = dressed(example.front), beside = example.beside.map(dressed);
-sill.side = true; sill.free = 36; sill.resize(); sill.show([front, ...beside]);
-sill.tag(0, roughly(front.distance), "away"); for (const s of [0, 1, 2]) { sill.lid(s, false, true); sill.light(s); }
+sill.side = true; sill.clearance = 36; sill.resize(); sill.show([front, ...beside]);
+sill.tag(0, roughly(front.distance), say("away")); for (const s of [0, 1, 2]) { sill.lid(s, false, true); sill.light(s); }
 sill.at(sill.clock); await new Promise((done) => setTimeout(done, 900)); window.sill = sill; window.ready = true;
 </script></html>

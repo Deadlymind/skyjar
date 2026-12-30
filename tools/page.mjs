@@ -9,8 +9,8 @@ import { fileURLToPath } from 'node:url'
 import { drawings } from './drawings.js'
 import { say, tested, words } from '../src/words.js'
 
-const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..'), page = path.join(root, 'index.html'), old = readFileSync(page, 'utf8').replaceAll('\r\n', '\n')
-const safe = text => text.replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;')
+const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
+const safe = text => text.replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;').replaceAll('"', '&quot;')
 const word = key => { const text = say(key); if (typeof text !== 'string' || text === key) throw new Error(`src/words.js has no "${key}"`); return safe(text) }
 
 // The files that are needed at once: app.js and what it asks for, and so on. `import()` may come later.
@@ -21,7 +21,17 @@ const needed = new Set()
   for (const [, , next] of readFileSync(path.join(root, file), 'utf8').matchAll(/^(import|export)\s[^'"]*?from\s*['"](\.[^'"]+)['"]/gm)) follow(path.posix.join(path.posix.dirname(file), next))
 })('src/app.js')
 
-const fresh = old
+const checking = process.argv.includes('--check')
+const input = name => readFileSync(path.join(root, name), 'utf8').replaceAll('\r\n', '\n')
+function save(name, fresh) {
+  if (checking) {
+    if (fresh !== input(name)) throw new Error(name + ' is out of date. Run node tools/page.mjs')
+  } else writeFileSync(path.join(root, name), fresh)
+}
+
+for (const name of ['index.html', '404.html']) {
+  const fresh = input(name)
+  .replace(/( data-content="([\w.]+)") content="[^"]*"/g, (_, mark, key) => mark + ' content="' + word(key) + '"')
   .replace(/(<(\w+)\b[^>]*\sdata-say="([\w.]+)"[^>]*>)[^<]*(<\/\2>)/g, (_, open, tag, key, close) => open + word(key) + close)
   .replace(/( data-say-label="([\w.]+)")( aria-label="[^"]*")?/g, (_, mark, key) => `${mark} aria-label="${word(key)}"`)
   .replace(/data-drop-text="[^"]*"/, `data-drop-text="${word('drop')}"`)
@@ -30,7 +40,9 @@ const fresh = old
   .replace(/(<p id="tested">)[^<]*(<\/p>)/, (_, open, close) => open + safe(say('test', tested)) + close)
   .replace(/^(<link rel="modulepreload" href="[^"]*">)+$/m, [...needed].map(file => `<link rel="modulepreload" href="${file}">`).join(''))
 
-if (process.argv.includes('--check')) {
-  if (fresh !== old) { console.log('index.html does not say what src/words.js says: run node tools/page.mjs'); process.exit(1) }
-  console.log(`index.html says what src/words.js says, ${needed.size} files are needed at once`)
-} else { writeFileSync(page, fresh); console.log(`${needed.size} files at once, ${Math.round(fresh.length / 1024)} KB`) }
+  save(name, fresh)
+}
+const manifest = input('app.webmanifest')
+  .replace(/"(short_name|name|description)": "[^"]*"/g, (_, key) => '"' + key + '": ' + JSON.stringify(say(key === 'description' ? 'manifest' : 'nameplate')))
+save('app.webmanifest', manifest)
+console.log('First screen, preview, manifest and 404 use the words table, ' + needed.size + ' preloads')

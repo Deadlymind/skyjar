@@ -30,7 +30,7 @@ nav { display: flex; gap: 30px; } nav a { text-decoration: none; font-size: 1.03
 .still, #flat, #sill { position: absolute; inset: 0 0 auto; width: 100%; height: var(--view); display: block; } #sill { outline-offset: -6px; opacity: 0; transition: opacity 0.35s; }
 .still img { display: block; width: 100%; height: 100%; object-fit: cover; object-position: 66.5% 100%; }
 body[data-glass] #sill { opacity: 1; } #flat { visibility: hidden; } body[data-flat] #flat { visibility: visible; }
-body:not([data-state="example"]) .still, body[data-cinema] #flat { visibility: hidden; } body[data-state="example"][data-flat] #flat { visibility: hidden; }
+body:not([data-state="example"]) .still, body[data-cinema] #flat { visibility: hidden; } html[lang="en"]:not([data-marked]) body[data-state="example"][data-flat]:not([data-playing]) #flat { visibility: hidden; }
 #words { position: relative; margin: 76px 0 0 var(--page); width: 41%; min-height: calc(var(--view) * 0.78 - 76px); display: grid; align-content: center; justify-items: start; gap: 22px; pointer-events: none; }
 .mouse { display: none; } @media (hover: hover) and (pointer: fine) { .mouse { display: inline; } }
 #words > * { pointer-events: auto; }

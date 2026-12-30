@@ -1,3 +1,4 @@
+import { format, say } from '../src/words.js'
 // The small drawings of "How to film tonight": thin lines on a night sky, one for each sentence in words.js.
 const night = (inner) => `<svg viewBox="0 0 168 112" aria-hidden="true"><rect width="168" height="112" rx="12" fill="#0a1026"/><g fill="none" stroke="#c9d3f7" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">${inner}</g></svg>`
 const burst = (x, y, r, ink, n = 12) => { let d = ''; for (let i = 0; i < n; i++) { const a = i / n * Math.PI * 2, c = Math.cos(a), s = Math.sin(a); d += `M${(x + c * r * 0.45).toFixed(1)} ${(y + s * r * 0.45).toFixed(1)}L${(x + c * r).toFixed(1)} ${(y + s * r).toFixed(1)}` } return `<path stroke="${ink}" d="${d}"/>` }
@@ -10,7 +11,7 @@ export const drawings = [
   // Sideways, roofs at the bottom edge of the picture.
   night(`<rect x="20" y="20" width="128" height="72" rx="9"/><circle cx="140" cy="56" r="2.600"/>${roofs(82, 27, 130, `stroke="${GOLD}"`)}${burst(80, 46, 17, AQUA, 14)}`),
   // No zoom.
-  night(`<rect x="20" y="16" width="128" height="58" rx="9" stroke="${DIM}"/>${burst(84, 44, 12, RED, 12)}<g stroke="none" font-family="Outfit, sans-serif" font-size="14" text-anchor="middle"><circle cx="84" cy="93" r="14" fill="#ffc96b"/><text x="84" y="98" fill="#0a1026" font-weight="500">1x</text><text x="50" y="98" fill="#8b97c6">.5</text><text x="118" y="98" fill="#8b97c6">2</text></g>`),
+  night(`<rect x="20" y="16" width="128" height="58" rx="9" stroke="${DIM}"/>${burst(84, 44, 12, RED, 12)}<g stroke="none" font-family="Outfit, sans-serif" font-size="14" text-anchor="middle"><circle cx="84" cy="93" r="14" fill="#ffc96b"/><text x="84" y="98" fill="#0a1026" font-weight="500" data-zoom="1">${say('magnification', { value: 1 })}</text><text x="50" y="98" fill="#8b97c6">${format(0.5)}</text><text x="118" y="98" fill="#8b97c6">${format(2)}</text></g>`),
   // The bang must be heard, the loudspeaker stands far away.
   night(`${burst(40, 34, 15, GOLD, 12)}<path d="M62 44a30 30 0 0 1-2 17M73 40a42 42 0 0 1-4 29M84 36a54 54 0 0 1-6 41"/><rect x="100" y="62" width="17" height="32" rx="4"/><path d="M106.500 89h4"/><g stroke="${DIM}"><rect x="130" y="22" width="20" height="30" rx="3"/><circle cx="140" cy="41" r="5.500"/><circle cx="140" cy="29" r="1.800"/><path d="m126 18 28 38" stroke="${RED}"/></g>`),
   // One show, not two.

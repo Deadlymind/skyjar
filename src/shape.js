@@ -6,6 +6,7 @@
 // 2. How wide: in every picture the outermost star is looked up in 24 ways around the middle.
 //    Other bursts, sparks and old embers disturb this only for a while, so the size is the curve
 //    that most pictures agree with: r(t) = size * run(t, tau).
+// 3. A ring is an ellipse in the picture. Its long half is the true size, however it is turned.
 //
 // Rays are kept in 48 directions: number 0 and 1 lie on both sides of "to the right".
 
@@ -16,7 +17,7 @@ const TURN = Math.PI / RAYS
 export const UX = Array.from({ length: SIDES }, (_, f) => Math.cos((f - 0.5) * TURN))
 export const UY = Array.from({ length: SIDES }, (_, f) => -Math.sin((f - 0.5) * TURN))
 const TAUS = [0.06, 0.1, 0.16, 0.25, 0.4, 0.62, 1, 1.6, 4]
-export const WAYS = 24
+const WAYS = 24
 const NEAR = Array.from({ length: WAYS }, (_, w) => { // the fine directions that can hold the outermost star of a way
   const list = []
   for (let f = 0; f < SIDES; f++) {
@@ -30,28 +31,36 @@ export function part(list, p) {
   const a = list.filter(v => v === v).sort((q, r) => q - r)
   return a.length ? a[Math.round(p * (a.length - 1))] : NaN
 }
-const cut = (v, low, high) => v < low ? low : v > high ? high : v
+export const middle = list => part(list, 0.5)
+export const cut = (v, low, high) => v < low ? low : v > high ? high : v
 
+// One look for every burst. `near` in it are the looks that can be in its way.
 export function measure(bursts) {
-  const looks = bursts.map(burst => ({ burst, unit: burst.watch.unit, x: burst.x, y: burst.y, time: burst.time, first: burst.size, brake: burst.tau, end: 1.5 }))
-  const near = look => looks.filter(o => o !== look && Math.hypot(o.x - look.x, o.y - look.y) < 230 * look.unit && Math.abs(o.time - look.time) < 7)
+  const looks = bursts.map(burst => ({ burst, rays: burst.watch.rays, unit: burst.watch.unit, x: burst.x, y: burst.y, time: burst.time, first: burst.size, brake: burst.tau, end: 1.5 }))
+  for (const look of looks) look.near = looks.filter(o => o !== look && Math.hypot(o.x - look.x, o.y - look.y) < 230 * look.unit && Math.abs(o.time - look.time) < 7)
   // Twice: the second time it is known when the others were over.
   for (let turn = 0; turn < 2; turn++) {
-    const ends = looks.map(look => { look.light = ownLight(look, near(look)); return lastLight(look.light) })
+    const ends = looks.map(look => { look.light = ownLight(look); return lastLight(look.light) })
     looks.forEach((look, i) => { look.end = turn ? ends[i] : Math.min(ends[i], 2.5) })
   }
-  for (const look of looks) Object.assign(look, size(look, near(look)))
+  for (const look of looks) {
+    look.views = lasting(look)
+    look.seen = middle(look.light.map(p => p.seen)) || 0
+    Object.assign(look, size(look))
+    look.ring = look.ball ? ring(look) : null
+  }
   return looks
 }
 
 // ---- how long
 
-// The discs of other bursts in one moment, seen from the middle of this one.
-export function discs(look, others, time) {
+// The discs of the other bursts in one moment, seen from the middle of this one. `after`: how
+// long they are in the way when they have burned out.
+export function discs(look, time, after = 0.5) {
   const list = []
-  for (const o of others) {
+  for (const o of look.near) {
     const age = time - o.time
-    if (age < -0.05 || age > o.end + 0.5) continue
+    if (age < -0.05 || age > o.end + after) continue
     list.push([o.x - look.x, o.y - look.y, (1.1 * o.first * run(Math.min(age, o.end) + 0.05, o.brake) + 4 * o.unit) ** 2])
   }
   return list
@@ -61,14 +70,14 @@ export const covers = (list, x, y) => {
   return false
 }
 
-function ownLight(look, others) {
-  const { burst: { watch: { rays } }, unit } = look, out = []
+function ownLight(look) {
+  const { rays, unit } = look, out = []
   let old = null, level = 1
   for (const v of rays) {
     const age = v.time - look.time, { far, fine } = v
     if (age < 0.05) continue
     const front = Math.min(far - 1, Math.floor(1.1 * look.first * run(Math.min(age, look.end) + 0.05, look.brake) + 4 * unit))
-    const live = discs(look, others, v.time), open = new Uint8Array(SIDES * far)
+    const live = discs(look, v.time), open = new Uint8Array(SIDES * far)
     for (let f = 0; f < SIDES; f++) for (let r = 0; r <= front; r++) open[f * far + r] = live.length && covers(live, UX[f] * r, UY[f] * r) ? 0 : 1
     if (old) {
       let now = 0, then = 0, n = 0
@@ -86,19 +95,21 @@ function ownLight(look, others) {
   return out
 }
 
+// The light at an age: the middle one of three pictures. null after the last picture.
+export function lightAt(light, age) {
+  const i = light.findIndex(p => p.age >= age)
+  return i < 0 ? null : middle(light.slice(Math.max(0, i - 1), i + 2).map(p => p.level))
+}
+
 function lastLight(light) {
   if (light.length < 4) return 1.2
   const last = light.at(-1).age
-  const at = age => {
-    const i = light.findIndex(p => p.age >= age)
-    return i < 0 ? null : part(light.slice(Math.max(0, i - 1), i + 2).map(p => p.level), 0.5)
-  }
   for (const p of light) {
     if (p.age < 0.45) continue
-    const now = at(p.age), next = at(p.age + 0.35)
+    const now = lightAt(light, p.age), next = lightAt(light, p.age + 0.35)
     if (next === null) return last // the film or the view ends while it burns
     if (next > 0.82 * now) continue
-    const later = at(p.age + 0.7)
+    const later = lightAt(light, p.age + 0.7)
     if (later !== null && later > 0.92 * next && next > 0.6 * now) continue // a step down, not the end
     return light.find(o => o.age > p.age && o.level < 0.7 * now)?.age ?? last
   }
@@ -108,20 +119,18 @@ function lastLight(light) {
 // ---- how wide
 
 // Sparks and cracks are in one picture only, stars in many: keep what the next picture has too.
-function lasting({ time, burst: { watch: { rays } } }) {
+function lasting({ time, rays }) {
   return rays.map((v, k) => {
     const next = rays[k + 1] && rays[k + 1].time - v.time < 0.1 ? rays[k + 1] : null, { far, fine } = v
     const ray = new Uint8Array(fine.length)
-    let pops = 0
     for (let f = 0, i = 0; f < SIDES; f++) for (let r = 0; r < far; r++, i++) {
       if (!next || !fine[i]) { ray[i] = fine[i]; continue }
       const from = f * next.far
       let most = 0
       for (let q = r ? r - 1 : 0; q <= r + 2 && q < next.far; q++) if (next.fine[from + q] > most) most = next.fine[from + q]
       ray[i] = fine[i] < most ? fine[i] : most
-      if (fine[i] - ray[i] > 60) pops++
     }
-    return { age: v.time - time + 0.01, time: v.time, far, ray, pops }
+    return { age: v.time - time + 0.01, time: v.time, far, ray, fine }
   })
 }
 
@@ -142,13 +151,12 @@ function tipsOf({ far, ray }, f, unit) {
   return list
 }
 
-function size(look, others) {
-  const { unit, end } = look
-  const all = look.views = lasting(look), views = all.filter(v => v.age > 0.1 && v.age < end + 0.05)
+function size(look) {
+  const { unit, end } = look, views = look.views.filter(v => v.age > 0.1 && v.age < end + 0.05)
   if (views.length < 3) return { points: 0 }
   // How far is the outermost star on every way, and how much is this worth?
   const far = views.map(v => {
-    const live = discs(look, others, v.time), own = []
+    const live = discs(look, v.time), own = []
     for (let f = 0; f < SIDES; f++) {
       let hidden = 0, star = 0
       for (const r of tipsOf(v, f, unit)) {
@@ -191,8 +199,7 @@ function size(look, others) {
     }
     return { tau, votes, ball, fit: top }
   })
-  const ball = tries.reduce((a, b) => b.fit > a.fit ? b : a)
-  const pair = bothSides(tries, sizes, look.first)
+  const best = tries.reduce((a, b) => b.fit > a.fit ? b : a), pair = bothSides(tries, sizes, look.first)
 
   // What the stars really reached: the far end of the pictures that follow the curve.
   const reach = (w, a, tau) => {
@@ -205,20 +212,19 @@ function size(look, others) {
   }
   const least = (a, b) => b === b ? Math.min(a, 1.02 * b) : a
   const halo = 1.6 * unit // the light around a star
-  const round = least(ball.ball * run(end, ball.tau), part(NEAR.map((_, w) => reach(w, ball.ball, ball.tau)), 0.5)) - halo
+  const ball = least(best.ball * run(end, best.tau), middle(NEAR.map((_, w) => reach(w, best.ball, best.tau)))) - halo
   let aside = NaN, worst = 0
   if (pair) {
     const { right, left, tau } = pair, a = right.fit ** 2, b = left.fit ** 2
     const mix = (r, l) => r !== r ? l : l !== l ? r : Math.min(a, b) > 0.3 * Math.max(a, b) ? (r + l) / 2 : (r * a + l * b) / (a + b)
-    aside = least(mix(right.size, left.size) * run(end, tau), mix(reach(0, right.size, tau), reach(12, left.size, tau))) - halo
+    aside = least(mix(right.size, left.size) * run(end, tau), mix(reach(0, right.size, tau), reach(WAYS / 2, left.size, tau))) - halo
     worst = Math.min(right.fit, left.fit)
   }
   // Both sides seen well: their width counts. Else the ball.
   const trust = aside === aside ? cut((worst - 0.2) / 0.4, 0, 1) : 0
   return {
-    ball: round, ballSize: ball.ball, aside, tau: ball.tau, fit: ball.fit, votes: ball.votes, sizes, pair, far, seen: views,
-    radius: trust ? Math.exp(trust * Math.log(aside) + (1 - trust) * Math.log(round)) : round,
-    points: pair ? pair.points : 0,
+    ball, aside, mix: trust ? Math.exp(trust * Math.log(aside) + (1 - trust) * Math.log(ball)) : ball, // half widths at the end
+    size: best.ball, tau: best.tau, fit: best.fit, points: pair ? pair.points : 0,
   }
 }
 
@@ -227,7 +233,7 @@ function size(look, others) {
 function bothSides(tries, sizes, first) {
   let best = null
   for (const { tau, votes, ball, fit } of tries) {
-    const [rights, lefts] = [0, 12].map(w => {
+    const [rights, lefts] = [0, WAYS / 2].map(w => {
       const v = votes[w], list = []
       for (let i = 0; i < v.length; i++) if (v[i] > 0.12 && v[i] >= (v[i - 1] ?? 0) && v[i] >= (v[i + 1] ?? 0)) list.push({ size: sizes[i], fit: v[i] })
       return list.length ? list : [{ size: NaN, fit: 0 }]
@@ -240,4 +246,84 @@ function bothSides(tries, sizes, first) {
     }
   }
   return best
+}
+
+// ---- the ring
+
+// The stars along one direction, from outside to inside: bright, and darker further out. `own`:
+// darker on the inner side too, so it is a star and no trail.
+export function starsOf({ far, ray }, f, unit) {
+  const from = f * far, list = [], a = Math.round(3 * unit), b = Math.round(6 * unit)
+  for (let r = far - 2; r >= 5 * unit; r--) {
+    const v = ray[from + r], out = ray[from + r + 1], inner = ray[from + r - 1]
+    if (v < 26 || v < out || v < inner || (v === out && v === inner)) continue
+    let beyond = 255, before = 255
+    for (let d = a; d <= b; d++) {
+      beyond = Math.min(beyond, r + d < far ? ray[from + r + d] : 0)
+      before = Math.min(before, r - d > 0 ? ray[from + r - d] : 255)
+    }
+    if (v < 1.35 * beyond + 10) continue
+    list.push({ r, level: v, own: v > 1.35 * before + 10 })
+    r -= 2
+  }
+  return list
+}
+
+// An ellipse through the outermost stars: 1/r² = A + B cos 2a + C sin 2a.
+function ring(look) {
+  const { unit, end, tau, size } = look
+  let views = look.views.filter(v => v.age > 0.2 && v.age < end)
+  if (views.length < 3) return null
+  if (views.length > 24) views = Array.from({ length: 24 }, (_, i) => views[Math.round(i * (views.length - 1) / 23)])
+  const stars = views.map(v => {
+    const live = discs(look, v.time)
+    return Array.from({ length: SIDES }, (_, f) => starsOf(v, f, unit).filter(s => !live.length || !covers(live, UX[f] * s.r, UY[f] * s.r)))
+  })
+  const steps = views.map(v => run(v.age, tau)), points = []
+  for (let f = 0; f < SIDES; f++) {
+    const list = []
+    stars.forEach((s, k) => { const tip = s[f].find(t => t.r < 1.5 * size * steps[k] + 3 * unit); if (tip) list.push(tip.r / steps[k]) })
+    if (list.length < 0.3 * views.length) continue
+    const r = middle(list)
+    points.push({ a: 2 * (f - 0.5) * TURN, r, worth: list.filter(v => Math.abs(v / r - 1) < 0.08).length / views.length })
+  }
+  if (points.length < 6) return null
+  let A = 0, B = 0, C = 0
+  for (let turn = 0; turn < 10; turn++) {
+    const m = [[1e-9, 0, 0, 0], [0, 1e-6, 0, 0], [0, 0, 1e-6, 0]]
+    for (const p of points) {
+      const x = [1, Math.cos(p.a), Math.sin(p.a)], fit = A + B * x[1] + C * x[2], off = ((turn && fit > 0 ? 1 / Math.sqrt(fit) : p.r) - p.r) / (0.05 * p.r + unit)
+      const g = p.worth * p.r ** 4 / (1 + off * off) // what does not fit counts less and less
+      for (let i = 0; i < 3; i++) { for (let j = 0; j < 3; j++) m[i][j] += g * x[i] * x[j]; m[i][3] += g * x[i] / (p.r * p.r) }
+    }
+    ;[A, B, C] = solve(m)
+  }
+  const swing = Math.hypot(B, C), least = 1 / (2.5 * size) ** 2, long = 1 / Math.sqrt(Math.max(least, A - swing)), short = 1 / Math.sqrt(A + swing)
+  const edge = a => 1 / Math.sqrt(Math.max(least, A + B * Math.cos(a) + C * Math.sin(a)))
+  // Stars on the ellipse, inside of it and outside, for every direction.
+  let on = 0, inside = 0, beyond = 0, n = 0
+  stars.forEach((list, k) => list.forEach((s, f) => {
+    const e = edge(2 * (f - 0.5) * TURN) * steps[k]
+    if (e < 9 * unit) return
+    n++
+    for (const { r, own } of s) {
+      if (Math.abs(r - e) < 0.09 * e + 1.3 * unit) on++
+      else if (r < e) { if (own && r > 0.25 * e) inside++ }
+      else if (r < 1.6 * e) beyond++
+    }
+  }))
+  const all = points.reduce((s, p) => s + p.worth, 0)
+  return {
+    long: long * run(end, tau), flat: short / long, on: on / (n || 1), inside: inside / (n || 1), beyond: beyond / (n || 1),
+    good: all ? points.reduce((s, p) => s + (Math.abs(p.r / edge(p.a) - 1) < 0.08 ? p.worth : 0), 0) / all : 0,
+  }
+}
+
+function solve(m) {
+  for (let c = 0; c < 3; c++) for (let r = 0; r < 3; r++) {
+    if (r === c) continue
+    const k = m[r][c] / m[c][c]
+    for (let j = c; j < 4; j++) m[r][j] -= k * m[c][j]
+  }
+  return m.map((row, i) => row[3] / row[i])
 }

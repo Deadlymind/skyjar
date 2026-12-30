@@ -60,6 +60,20 @@ function points(b) {
   return 3.2 * Math.log(b.rise / 30) + 6.3 * b.fit + 3.9 * b.top - 3.1 * b.lean + 8.5 * Math.min(0.9, b.start) - 15.8
 }
 
+// What measuring needs later, and not more: about 30 pictures a second, and the colours added up
+// in steps of a tenth of a second.
+export function pack({ rays, unit, width, height }) {
+  const views = [], dyes = []
+  for (const { time, far, fine, low, sparks, dye } of rays) {
+    if (!views.length || time - views.at(-1).time > 0.025) views.push({ time, far, fine, low, sparks })
+    const wide = Math.ceil(far / DYE), last = dyes.at(-1)
+    if (last && time - last.time < 0.095 && wide <= last.wide) {
+      for (let s = 0; s < RAYS; s++) for (let c = 0; c < 3 * wide; c++) last.dye[s * last.wide * 3 + c] += dye[s * wide * 3 + c]
+    } else dyes.push({ time, wide, dye })
+  }
+  return { rays: views, dyes, unit, width, height }
+}
+
 // Two seeds of the same burst: keep the better one.
 export function alone(bursts) {
   const list = [...bursts].sort((a, b) => b.points - a.points), out = []

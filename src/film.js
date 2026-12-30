@@ -8,7 +8,7 @@
 //
 // Lengths in the code are for a picture whose longer side is 320 pixels; `unit` scales them.
 
-import { RAYS, DYE, glance, firstLook, judge, run } from './burst.js'
+import { RAYS, DYE, alone, glance, firstLook, judge, pack, run } from './burst.js'
 import { steadyHand } from './steady.js'
 
 export function watchFilm(width, height, log = null) {
@@ -257,14 +257,14 @@ export function watchFilm(width, height, log = null) {
   function close(watch) {
     const burst = judge(watch)
     if (!burst) return
-    found.push(burst)
+    if (burst.points > 0) found.push({ ...burst, watch: pack(watch) })
     burnt.push({ x: watch.x, y: watch.y + 0.3 * watch.now, r: 1.2 * watch.now, time: watch.rays.at(-1).time })
   }
 
   function end() {
     for (const watch of open) close(watch)
     open = []
-    return found
+    return alone(found)
   }
 
   return { picture, end, all }

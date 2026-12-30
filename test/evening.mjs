@@ -389,6 +389,8 @@ function makeCamera(width, height, focal, yaw, pitch, roll) {
       const u = focal * X / Z, v = focal * Y / Z
       return [width / 2 + u * cr + v * sr, height / 2 - v * cr + u * sr]
     },
+    // How far a point is in front of the camera, along its axis: this sets how large things look.
+    depth: (x, y, z) => x * ahead[0] + (y - EYE) * ahead[1] + z * ahead[2],
     // The point at a pixel, so far away over the ground.
     point(px, py, far) {
       const a = px - width / 2, b = height / 2 - py
@@ -420,7 +422,7 @@ function truthOf(shell, show) {
   // however it is turned.
   let wide = 0
   const curve = []
-  const perMetre = camera.focal / shell.distance
+  const perMetre = camera.focal / camera.depth(...shell.at)
   for (let s = 0; s < g.steps; s += 4) {
     let left = 0, right = 0
     const alive = []

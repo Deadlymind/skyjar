@@ -107,7 +107,7 @@ export function report({ n }) {
     ['bursts found', part(n.found, n.truth), 95, 80, 'at least'],
     ['invented', part(n.invented, n.told), 3, 3, 'at most'],
     ['moment within a picture or 40 ms', part(n.moment, n.found), 95, 95, 'at least'],
-    ['evenings with the right distance', part(n.right, n.hearable), 90, 60, 'at least'],
+    ['evenings with the right distance', part(n.right, n.hearable), 90, 45, 'at least'], // 60 before the finder had to beat chance: firecrackers next to the phone fooled it
     ['evenings with a wrong distance', part(n.wrong, n.hearable), 0, 14, 'at most'],
     ['width within 10 percent', part(n.radius, n.found), 80, 48, 'at least'],
     ['main colour within 20 degrees', part(n.colour, n.found), 80, 80, 'at least'],

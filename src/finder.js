@@ -6,7 +6,8 @@
 //   answer.pick(burst, delay)                      // a person says which bang it was: the same again, with
 //                                                  // better distances for all; the burst itself or its number
 //   answer.add(look)                               // a person shows a burst that is missing (tapped.js)
-//   answer.drop(burst)                             // a person says that this one is none
+//   answer.drop(burst)                             // a person says that this one is none; or a list of them
+//   answer.noisy                                   // so many bangs that none can be told from the others
 //
 // `picture` may get the same array again and again with new content. It answers with how far the
 // hand has moved since the first picture; x and y of the bursts are places in the first picture.
@@ -76,15 +77,15 @@ function withSound(looks, heard, speed, until) {
       const at = typeof burst === 'number' ? burst : result.bursts.indexOf(burst)
       if (!heard || !result.bursts[at]) return this
       const more = new Map([...picked, [at, delay]]), known = []
-      // Two picks that agree speak for one place, others for two.
-      for (const d of more.values()) if (known.length < 2 && !known.some(k => near(k, d))) known.push(d)
+      // Two picks that agree speak for one place, others for two or three.
+      for (const d of more.values()) if (known.length < 3 && !known.some(k => near(k, d))) known.push(d)
       const next = findDistances(looks, heard, speed, known)
       next.bursts.forEach((b, i) => { b.choices = first.bursts[i].choices })
       for (const [i, own] of more) Object.assign(next.bursts[i], { delay: own, distance: own * speed, distanceSure: 1, from: 'person', place: known.findIndex(k => near(k, own)) })
       return answer(next, more)
     },
     add: look => again([...looks, look].sort((a, b) => a.time - b.time), picked),
-    drop: burst => again(looks.filter((_, i) => i !== (typeof burst === 'number' ? burst : result.bursts.indexOf(burst))), picked),
+    drop(some) { const out = [some].flat().map(b => typeof b === 'number' ? b : result.bursts.indexOf(b)); return again(looks.filter((_, i) => !out.includes(i)), picked) },
   })
   return answer(first, new Map())
 }
@@ -137,7 +138,7 @@ function describe(look, step) {
 }
 
 export function findDistances(found, heard, speed, known = []) {
-  const { places, bursts: own } = delays(found.map(b => b.time), heard, { known })
+  const { places, bursts: own, noisy } = delays(found.map(b => b.time), heard, { known })
   const bursts = found.map((b, i) => {
     const { delay, sure, place, choices } = own[i], burst = { ...b, choices: choices.map(c => ({ ...c, distance: c.delay * speed })) }
     return delay === null ? burst : { ...burst, delay, distance: delay * speed, distanceSure: sure, from: 'bang', place }
@@ -150,5 +151,5 @@ export function findDistances(found, heard, speed, known = []) {
     const place = away.indexOf(Math.min(...away)), list = members[place].map(o => o.delay).sort((p, q) => p - q), delay = list[list.length >> 1]
     Object.assign(b, { delay, distance: delay * speed, distanceSure: 0.5 * places[place].sure, from: 'place', place })
   }
-  return { bursts, places: places.map(({ delay, sure, bangs }) => ({ delay, distance: delay * speed, sure, bangs })) }
+  return { bursts, noisy, places: places.map(({ delay, sure, bangs }) => ({ delay, distance: delay * speed, sure, bangs })) }
 }

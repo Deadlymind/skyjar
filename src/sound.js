@@ -110,7 +110,7 @@ export function delays(times, { length, bangs }, { sureFrom = 0.7, known = [] } 
   const own = times.map(() => ({ delay: null, sure: 0, place: null, choices: [] })), places = []
   let open = times.map((_, i) => i), free = bangs.filter(b => b.like > -2)
   const chance = (free.length + 1) / (length + 1) // so many jumps come in a second
-  for (let place = 0; place < 2; place++) {
+  for (let place = 0; place < 3; place++) {
     const steps = []
     for (let delay = 0.27; delay < Math.min(4.9, length); delay *= 1.01) {
       if (known[place] && Math.abs(delay / known[place] - 1) > 0.1) continue
@@ -128,6 +128,7 @@ export function delays(times, { length, bangs }, { sureFrom = 0.7, known = [] } 
     }
     const told = !!known[place], sure = told ? 0.999 : near / all
     if (sure < (place ? 0.9 : 0.7)) break
+    if (!told && !beatsChance(best, steps, times, open, free, length, chance)) break
     places.push({ delay: best.delay, sure, bangs: best.pairs.length, bursts: open.length })
     for (const pair of best.pairs) {
       const { i, bang, points } = pair
@@ -140,7 +141,29 @@ export function delays(times, { length, bangs }, { sureFrom = 0.7, known = [] } 
     free = free.filter(b => !used.includes(b) && !used.some(u => isEcho(b, u)))
     if (!open.length || !free.length) break
   }
-  return { places, bursts: own }
+  return { places, bursts: own, noisy: !places.length && chance > 0.8 }
+}
+
+// Firecrackers next door, or a whole town that shoots: with so many bangs some of them fit any times.
+// So the same comparison is made again and again with times made by chance, in the same span and against
+// the same sound. The true times have to do clearly better, the more so the more bangs there are. Counted on
+// 204 evenings, 160 films with firecrackers and 100 with ten bursts in three seconds.
+function beatsChance(best, steps, times, open, free, length, chance) {
+  const first = Math.min(...open.map(i => times[i])), span = Math.max(...open.map(i => times[i])) - first, dice = numbers(Math.round(first * 1000) + open.length)
+  const rounds = Math.round(cut(6e7 / (steps.length * open.length * free.length), 40, 200))
+  let sum = 0, squares = 0
+  for (let round = 0; round < rounds; round++) {
+    const other = times.map(() => first + dice() * span)
+    let most = -Infinity
+    for (const { delay } of steps) most = Math.max(most, explain(delay, other, open, free, length, chance).points)
+    sum += most; squares += most * most
+  }
+  const middle = sum / rounds, spread = Math.sqrt(Math.max(1e-6, squares / rounds - middle * middle))
+  return (best.points - middle) / spread > 1 + 2 * Math.min(1, chance)
+}
+// Chance that is the same every time, so that a film always gets the same answer.
+function numbers(seed) {
+  return () => { seed = seed + 0x6D2B79F5 | 0; let v = Math.imul(seed ^ seed >>> 15, 1 | seed); v = v + Math.imul(v ^ v >>> 7, 61 | v) ^ v; return ((v ^ v >>> 14) >>> 0) / 4294967296 }
 }
 
 // The bangs that can belong to one burst: how well their delay explains the whole evening, and how
@@ -190,9 +213,11 @@ function explain(delay, times, open, free, length, chance) {
     const at = times[i] + delay
     if (at > length) continue
     points += Math.log(1 - HEARD)
-    for (const bang of free) {
-      const off = bang.time - at
-      if (Math.abs(off) > reach) continue
+    // The bangs stand in the order of time: only those near this moment count.
+    let low = 0, high = free.length
+    while (low < high) { const mid = low + high >> 1; if (free[mid].time < at - reach) low = mid + 1; else high = mid }
+    for (; low < free.length && free[low].time <= at + reach; low++) {
+      const bang = free[low], off = bang.time - at
       const p = Math.log(HEARD * together(off, delay) / chance) + 0.8 * bang.like - Math.log(1 - HEARD)
       if (p > 0) all.push({ i, bang, points: p })
     }

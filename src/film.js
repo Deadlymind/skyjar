@@ -275,7 +275,7 @@ export function watchFilm(width, height) {
   }
 
   function close(watch) {
-    const burst = judge(watch), good = burst?.points > 0
+    const burst = judge(watch), good = burst?.points > 0 && !came.lamp(burst, burst.size)
     if (good) found.push({ ...burst, watch: pack(watch) })
     if (good || watch.name) fresh.push({ name: watch.name ??= ++names, burst: good ? found.at(-1) : null })
     if (!good) return
@@ -285,7 +285,7 @@ export function watchFilm(width, height) {
   function end() {
     for (const watch of open) close(watch)
     open = []
-    return alone(found, unit)
+    return alone(found.filter(b => !came.lamp(b, b.size)), unit)
   }
 
   // How far the hand has moved since the first picture.

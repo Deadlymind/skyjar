@@ -10,7 +10,8 @@ import os from 'node:os'
 import { isMainThread, parentPort, Worker } from 'node:worker_threads'
 import { makeEvening } from './evening.mjs'
 import { focalIn, pairUp, report, runEvening, score } from './score.mjs'
-import { watchShow } from '../src/finder.js'
+import { findDistances, watchShow } from '../src/finder.js'
+import { listen } from '../src/sound.js'
 import { metres, speedOfSound } from '../src/metres.js'
 
 os.setPriority(os.constants.priority.PRIORITY_LOW) // somebody may be working on this computer
@@ -88,6 +89,10 @@ async function test() {
   const empty = watchShow(320, 180).end(), black = watchShow(321, 179)
   for (let i = 0; i < 30; i++) black.picture(new Uint8ClampedArray(321 * 179 * 4), i / 30)
   check(!empty.bursts.length && !black.end({ sound: new Float32Array(48000), rate: 48000 }).bursts.length, 'no picture at all, or only black ones: no burst and no error')
+  const lamps = [{ beat: 9, glow: 9 }, { beat: 9, glow: 20 }, { beat: 3, glow: 16, soft: true }].map(blinking)
+  check(lamps.every(b => !b.length), 'a lamp that blinks, a big one and one that swells: no burst')
+  const given = evenings.slice(0, 24).flatMap((e, i) => findDistances(e.bursts.map(b => ({ time: b.time, sure: b.sure })), listen(crackers(i + 1), 48000), 335).bursts).filter(b => b.from === 'bang' && b.distanceSure >= 0.85).length
+  check(given === 0, `the bursts of 24 evenings, but only firecrackers near the phone to hear: ${given} distances given without asking`)
 
   // The geometry alone, with the true distance and place.
   let off = 0
@@ -128,4 +133,33 @@ function onlyGrey(data) {
 
 function focalOfWidth(e) {
   return e.width / 2 / Math.tan(e.angle * Math.PI / 360)
+}
+
+// 24 seconds near the phone: firecrackers at any time, about two in a second, each as loud as it likes.
+function crackers(seed, rate = 48000) {
+  let n = seed * 7919 + 1
+  const next = () => (n = (n * 1103515245 + 12345) & 0x7fffffff) / 0x7fffffff, sound = Float32Array.from({ length: 24 * rate }, () => 0.002 * (next() - 0.5))
+  for (let t = 0.3 * next(); t < 24; t += 0.12 - 0.35 * Math.log(1 - next())) {
+    const loud = 0.15 + 0.5 * next(), fade = 0.006 + 0.03 * next(), from = Math.round(t * rate)
+    for (let i = 0; i < 8 * fade * rate && from + i < sound.length; i++) sound[from + i] += loud * (2 * next() - 1) * Math.exp(-i / (fade * rate))
+  }
+  return sound
+}
+
+// A street at night: five lamps, the middle one goes on and off. The hand shakes a little.
+function blinking({ beat, glow, soft = false }) {
+  const w = 320, h = 180, show = watchShow(w, h), data = new Uint8ClampedArray(w * h * 3)
+  for (let f = 0; f < 240; f++) {
+    const t = f / 30, dx = 1.2 * Math.sin(2.1 * t) + 0.7 * Math.sin(5.3 * t), dy = Math.sin(1.7 * t), wave = Math.sin(beat * t)
+    for (let i = 0; i < w * h; i++) { data[3 * i] = 10 + i % 3; data[3 * i + 1] = 12; data[3 * i + 2] = 20 }
+    for (let k = 0; k < 5; k++) {
+      const cx = 40 + 60 * k + dx, cy = 80 + 7 * (k % 3) + dy, on = k !== 2 ? 1 : soft ? Math.max(0, wave) : +(wave > 0), r = k === 2 ? glow : 9
+      for (let y = Math.ceil(cy - r); y < cy + r; y++) for (let x = Math.ceil(cx - r); x < cx + r; x++) {
+        const far = Math.hypot(x - cx, y - cy) / r, i = 3 * (y * w + x), a = far < 1 ? on * (far < 0.15 ? 1 - 2.7 * far : 0.7 * (1 - far)) : 0
+        data[i] += a * (255 - data[i]); data[i + 1] += a * (200 - data[i + 1]); data[i + 2] += a * (110 - data[i + 2])
+      }
+    }
+    show.picture(data, t)
+  }
+  return show.end().bursts
 }

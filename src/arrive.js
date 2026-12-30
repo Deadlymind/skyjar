@@ -5,12 +5,15 @@ import { run } from './burst.js'
 
 const SECTORS = 16, BINS = 46, STEP = Math.log(1.08), FIRST = 4 // sizes from 4 pixels on, each 8 % larger
 const TAUS = [0.12, 0.3, 0.8, 2.5]
+const FEW = 64 // cells: a burst lights more of them, 200 and more in the evenings of test/
 
 export function arrivals(cw, ch, cell, unit) {
   let S = 256
   while (S < 1.5 * Math.max(cw, ch)) S *= 2
   // A map of the scene that goes round and round: when was each cell lit, and when was it seen?
   const lit = new Float32Array(S * S).fill(-9), known = new Float32Array(S * S).fill(-9)
+  // How many times light came to each cell in the whole film, the first time and the last.
+  const often = new Uint8Array(S * S), first = new Float32Array(S * S), last = new Float32Array(S * S)
   let X = new Float32Array(1 << 14), Y = new Float32Array(1 << 14), T = new Float32Array(1 << 14), count = 0
   const bins = new Uint16Array(SECTORS * BINS), reach = Math.round(98 * unit)
   // For every pixel around a middle: how far, and in which sector.
@@ -35,6 +38,9 @@ export function arrivals(cw, ch, cell, unit) {
         if (time - lit[k] > 0.2) {
           if (count === X.length) grow()
           X[count] = (a + 0.5) * cell - x; Y[count] = (j + 0.5) * cell - y; T[count++] = time
+          if (!often[k]) first[k] = time
+          if (often[k] < 255) often[k]++
+          last[k] = time
         }
         lit[k] = time
       }
@@ -115,5 +121,23 @@ export function arrivals(cw, ch, cell, unit) {
     return { score, on, inside, beyond, early, before, restless, sides: many / SECTORS, size, tau, reach: size * run(span + 0.02, tau) }
   }
 
-  return { picture, cone }
+  // A lamp that blinks: light comes to the same few cells again and again, also when this burst is
+  // not there, and to none around them. Bursts that follow each other at one place in the sky spread
+  // their stars, each time over other cells.
+  function lamp({ x, y, time }, r) {
+    const a0 = Math.floor(x / cell), j0 = Math.floor(y / cell), far = Math.ceil(Math.max(2.2 * r, r + 8 * unit) / cell), near = Math.max(1.5, 0.5 * r / cell), counts = []
+    let times = 0, elsewhen = false
+    for (let j = -far; j <= far; j++) for (let a = -far; a <= far; a++) {
+      const k = ((j0 + j) & (S - 1)) * S + ((a0 + a) & (S - 1)), n = often[k], off = Math.hypot(a, j)
+      if (!n || off > far) continue
+      counts.push(n)
+      if (off > near) continue
+      times = Math.max(times, n)
+      if (n > 2 && (first[k] < time - 0.4 || last[k] > time + 3)) elsewhen = true
+    }
+    const same = counts.filter(n => n >= Math.max(2, times / 2)).length / (counts.length || 1)
+    return elsewhen && counts.length <= FEW && (times > 3 ? same > 0.25 : same > 0.5)
+  }
+
+  return { picture, cone, lamp }
 }

@@ -44,7 +44,8 @@ function make() {
   if (!sill) return flat()
   const top = $('h1, h2', panel)
   sill.side = !upright.matches
-  sill.free = upright.matches && top ? top.getBoundingClientRect().bottom - canvas.getBoundingClientRect().top + 14 : 84
+  const lid = now.name === 'nothing' ? 58 : 0 // an open lid needs room as well
+  sill.free = (upright.matches && top ? top.getBoundingClientRect().bottom - canvas.getBoundingClientRect().top + 14 : 84) + lid
   sill.resize()
 }
 new ResizeObserver(make).observe(canvas)
@@ -69,8 +70,11 @@ function put(slot, b, tag = tagOf(b)) { if (sill) sill.swap(slot, b, tag); else 
 // ---- bursts, ready to be shown ----
 const known = b => b.from === 'person' || (b.from === 'bang' && b.distanceSure >= (now.evening?.picked ? AFTER : SURE))
 const nameFor = (names, kind) => capital(names.length > 1 ? say('both', { a: say('colours.' + names[0]), b: say('colours.' + names[1]), kind: say('kinds.' + kind) }) : say('single', { a: say('colours.' + names[0]), kind: say('kinds.' + kind) }))
+const moment = b => Math.round(b.time * 100)
 export function dress(burst, i, evening) {
-  const { colors, names } = inksOf(burst.colours), id = Math.round(burst.time * 100), own = evening.own?.get(id) ?? {}, kind = own.kind ?? burst.kind, { view } = evening, far = known(burst)
+  // Its name in this evening is its moment; two in the same picture get different ones.
+  const twins = evening.bursts.slice(0, i).filter(b => moment(b) === moment(burst)).length, id = moment(burst) + twins / 10
+  const { colors, names } = inksOf(burst.colours), own = evening.own?.get(id) ?? {}, kind = own.kind ?? burst.kind, { view } = evening, far = known(burst)
   const b = { ...burst, key: id, kind, colors, names, name: nameFor(names, kind), own: own.name ?? '', seed: Math.round(burst.time * 1000) + 1, up: 1 - burst.y / view.height, known: far, delay: far ? burst.delay : null, distance: far ? burst.distance : null, wide: null, high: null }
   if (far) {
     const size = metres(burst, burst.distance, view)
@@ -154,7 +158,7 @@ function draw({ focus = true } = {}) {
     reading: drawReading, ear: drawEar, exact: drawExact, burst: drawTapBurst,
     done: () => drawDone(b), name: () => drawName(b), send: () => drawSend(b),
     nothing: () => [head(say('nothingHead')), h('p', { className: 'lead' }, say('nothingText')), h('div', { className: 'go' }, openButton('main', 'another'), button('second', say('nothingTap'), () => go('burst')))],
-    trouble: () => { const [title, text] = words.trouble[now.why] ?? words.trouble.broken; return [head(title), h('p', { className: 'lead' }, text), h('div', { className: 'go' }, openButton('main', 'another'), now.why === 'example' ? null : button('second', say('example'), seeExample))] },
+    trouble: () => { const [title, text] = words.trouble[now.why] ?? words.trouble.broken; return [head(title), h('p', { className: 'lead' }, text), h('div', { className: 'go' }, openButton('main', 'another'), now.why === 'example' ? null : button('second', say('example'), seeExample)), h('p', { className: 'made' }, say('made'))] },
     guest: () => [head(b.own || say('guestHead')), h('p', { className: 'lead' }, [b.own ? `${b.name}.` : '', b.distance ? farText(b) : say('guestText'), sizeText(b)].filter(Boolean).join(' ')), h('div', { className: 'go' }, openButton('main', 'guestOwn'), soundButton()), h('div', { className: 'links' }, now.kept ? h('p', { className: 'made' }, say('guestKept')) : link('guestKeep', () => { shelf.put([{ ...b, id: `link/${Date.now()}` }]); now.kept = true; drawShelf(); draw({ focus: false }) }))],
     kept: () => [head(b.own || b.name), h('p', { className: 'lead' }, [b.own ? `${b.name}.` : '', b.distance ? farText(b) : '', sizeText(b), dateOf(b.date) ? `${dateOf(b.date)}.` : ''].filter(Boolean).join(' ')), h('div', { className: 'go' }, button('main', say('send'), () => go('send'), {}, icon('send')), soundButton()), h('div', { className: 'links' }, link(b.own ? 'rename' : 'name', () => go('name')), now.film && now.evening?.shown?.length && !now.evening.made ? link('backToFilm', () => { now.jar = null; finished(now.chosen) }) : null, link('another', () => file.click()))],
   }
@@ -238,7 +242,7 @@ async function openFile(f, { made = false } = {}) {
   const mine = ++turn
   close(); now.jar = null; now.wrongKind = false
   if (location.hash.startsWith('#j=')) history.replaceState(null, '', location.pathname + location.search)
-  now.evening = { made, key: made ? 'example' : `film-${f.size}-${f.lastModified || 0}`, date: null, own: new Map(), view: { width: 320, height: 180, angle: made ? 62 : 64, zoom: 1, ground: null }, celsius: made ? -5 : 5, bursts: [], shown: [], length: 10 }
+  now.evening = { made, key: made ? 'example' : `film-${f.size}-${f.lastModified || 0}`, date: null, own: new Map(), view: { width: 320, height: 180, angle: 64, zoom: 1, ground: null }, celsius: made ? -5 : 5, bursts: [], shown: [], length: 10 }
   now.chosen = -1; line.choose(-1)
   line.show({ fresh: true, head: null, length: 10, wave: [], bangs: [], bursts: [] })
   $('#tell').textContent = ''
@@ -308,7 +312,7 @@ async function readPart(from, to, mine) {
 // A burst was found while the film runs: it flies as a small flower from the film to the time line,
 // and a jar fills. When it has burned out, its kind is known better.
 function arrive({ name, burst: raw }, live, evening) {
-  const old = live.get(name), flowers = () => line.show({ bursts: [...live.values()].filter(b => b.landed) })
+  const old = live.get(name), flowers = () => { if (now.name === 'reading' && evening === now.evening) line.show({ bursts: [...live.values()].filter(b => b.landed) }) }
   if (!raw) { live.delete(name); return flowers() }
   const b = { ...dress({ ...raw, delay: null, from: null }, name, evening), key: name, landed: old?.landed, slot: old?.slot ?? live.size }
   live.set(name, b)
@@ -447,7 +451,7 @@ function drawExact() {
   // Only a line that somebody has pulled counts as the ground.
   const show = () => { showEvening(evening, { quiet: true, keep: true }); line.choose(now.chosen); paint(at); live.textContent = sizeText(chosen()) || (view.ground === null ? '' : farText(chosen())) }
   const set = part => { at = part; view.ground = part * view.height - dy; range.value = 1 - part; show() }
-  const paint = part => { const g = picture.getContext('2d'), y = part * still.height, w = still.width; g.drawImage(still, 0, 0); g.fillStyle = 'rgba(10,16,38,0.45)'; g.fillRect(0, y, w, still.height - y); g.strokeStyle = '#ffc96b'; g.lineWidth = Math.max(2, w / 300); g.beginPath(); g.moveTo(0, y); g.lineTo(w, y); g.stroke(); g.fillStyle = '#ffc96b'; g.beginPath(); g.arc(w / 2, y, w / 46, 0, 7); g.fill(); g.strokeStyle = '#0a1026'; g.lineWidth = Math.max(1.5, w / 420); for (const s of [-1, 1]) { g.beginPath(); g.moveTo(w / 2 - w / 130, y + s * w / 230); g.lineTo(w / 2, y + s * w / 105); g.lineTo(w / 2 + w / 130, y + s * w / 230); g.stroke() } }
+  const paint = part => { const g = picture.getContext('2d'), w = still.width, y = Math.max(w / 40, Math.min(still.height - w / 40, part * still.height)); g.drawImage(still, 0, 0); g.fillStyle = 'rgba(10,16,38,0.45)'; g.fillRect(0, y, w, still.height - y); g.strokeStyle = '#ffc96b'; g.lineWidth = Math.max(2, w / 300); g.beginPath(); g.moveTo(0, y); g.lineTo(w, y); g.stroke(); g.fillStyle = '#ffc96b'; g.beginPath(); g.arc(w / 2, y, w / 46, 0, 7); g.fill(); g.strokeStyle = '#0a1026'; g.lineWidth = Math.max(1.5, w / 420); for (const s of [-1, 1]) { g.beginPath(); g.moveTo(w / 2 - w / 130, y + s * w / 230); g.lineTo(w / 2, y + s * w / 105); g.lineTo(w / 2 + w / 130, y + s * w / 230); g.stroke() } }
   const range = h('input', { type: 'range', min: 0, max: 1, step: 0.005, value: 1 - start, className: 'upright', 'aria-label': say('exactLine'), oninput: () => set(1 - Number(range.value)) })
   const pull = e => { const r = picture.getBoundingClientRect(); set(Math.max(0, Math.min(1, (e.clientY - r.top) / r.height))) }
   picture.addEventListener('pointerdown', e => { e.preventDefault(); picture.setPointerCapture(e.pointerId); pull(e) }); picture.addEventListener('pointermove', e => { if (picture.hasPointerCapture(e.pointerId)) pull(e) })
@@ -598,7 +602,7 @@ function showExampleJars() {
   const { example } = now
   if (!example) return
   showEvening({ ...example, made: true, own: new Map(), key: 'example' }, { quiet: true })
-  const i = example.front ?? 2, beside = now.beside = (example.beside ?? [1, 4]).map(k => now.evening.shown[k])
+  const i = example.front, beside = now.beside = example.beside.map(k => now.evening.shown[k])
   now.chosen = i; now.jar = null
   if (sill) { sill.show([chosen(), ...beside]); sill.tag(0, ...tagOf(chosen())); for (const s of [1, 2]) sill.tag(s); for (const s of [0, 1, 2]) sill.lid(s, false, true); sill.light(0, OPEN) } else flat(chosen())
   choose(i, { swap: false, redraw: false })

@@ -98,7 +98,7 @@ export const words = {
 
   // Ground and zoom
   exactHead: 'Where is the ground?',
-  exactText: 'Pull the line to where the ground ends far away. Behind houses, guess.',
+  exactText: 'Pull the line to where the ground ends far away. Behind houses, guess. No ground in the picture? Leave the line alone.',
   exactLine: 'Height of the ground line',
   exactZoom: 'Zoom of the phone',
   exactCold: 'Degrees outside',

@@ -337,7 +337,7 @@ export function makeEvening(seed, wish = {}) {
   const angles = plans.map(p => [Math.atan2(p.at[0], p.at[2]), Math.atan2(p.at[1] - EYE, Math.hypot(p.at[0], p.at[2]))])
   const mean = k => angles.reduce((sum, a) => sum + a[k], 0) / angles.length
   const yaw = mean(0) + r.roll(-0.08, 0.08) * width / focal
-  const pitch = mean(1) + r.roll(-0.09, 0.07) * height / focal
+  const pitch = mean(1) + r.roll(-0.09, 0.07) * height / focal + (wish.nod ?? 0)
   const camera = makeCamera(width, height, focal, yaw, pitch, r.bell(0, 0.6) * Math.PI / 180)
   const inside = at => { const [x, y] = camera.see(...at); return x > width * 0.07 && x < width * 0.93 && y > height * 0.07 && y < height * 0.9 }
   for (const plan of plans) {

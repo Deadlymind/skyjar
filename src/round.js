@@ -1,12 +1,13 @@
 // A part of the film, round and round, in the film's own element: nothing to wait for.
 //
 //   const round = new Round(video, { still, each, over }); round.play(from, to, best); round.stop()
+//   round.video = another one, before the next play()
 //   each(time) comes for every picture, over(n) after every round. `best`: the moment for a still picture.
 
 export class Round {
   constructor(video, { still = false, each = () => {}, over = () => {} } = {}) {
     Object.assign(this, { video, still, each, over, turn: 0, alive: false })
-    document.addEventListener('visibilitychange', () => { if (!this.alive) return; if (document.hidden) video.pause(); else video.play().catch(() => 0) })
+    document.addEventListener('visibilitychange', () => { if (!this.alive) return; if (document.hidden) this.video.pause(); else this.video.play().catch(() => 0) })
   }
   async play(from, to, best = from) {
     const { video } = this, mine = ++this.turn

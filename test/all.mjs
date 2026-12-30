@@ -21,7 +21,7 @@ if (!isMainThread) {
   if (from) {
     const evenings = await runAll(Array.from({ length: count || 20 }, (_, i) => ({ seed: from + i })))
     show(evenings)
-  } else process.exitCode = await test() ? 0 : 1
+  } else { await import('./page.mjs'); process.exitCode = await test() ? 0 : 1 }
   console.log(`\n${((performance.now() - started) / 1000).toFixed(0)} seconds`)
 }
 

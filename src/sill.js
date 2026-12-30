@@ -2,6 +2,7 @@
 //   const sill = new Sill(canvas, { still }); sill.show([{ kind, colors, seed }]); sill.light(0); sill.hands()
 // kinds: round, ring, willow, palm, crackling. A jar can also stand open and empty: sill.empty(0).
 import * as THREE from "../vendor/three.module.min.js";
+import { RISE } from "./bang.js";
 
 const LIGHTS = 8, SPARKS = 460, SEGMENTS = 9;
 // How each kind of firework moves: sparks, slowing, fall, life in seconds, length of the trail in seconds, thickness.
@@ -15,7 +16,6 @@ export const kinds = {
 // A burst opens fast and then hangs in the air: after 0.6 seconds its time runs slower.
 const slowly = (t) => (t < 0.6 ? t : 0.6 + (t - 0.6) * 0.68), after = (t) => (t < 0.6 ? t : 0.6 + (t - 0.6) / 0.68);
 export const lasts = (kind) => after((kinds[kind] ?? kinds.round).life); // seconds from the light to the last spark
-export const RISE = 0.75;
 const UP = new THREE.Vector3(0, 1, 0), R = 0.9, HEART = 1.18; // rocket time, reach inside the jar, height of the burst
 
 const noise = /* glsl */ `
@@ -304,7 +304,7 @@ export class Sill {
   under(x, y) { const b = this.canvas.getBoundingClientRect(), c = this.camera, q = new THREE.Vector3(); for (let i = 0; i < this.jars.length; i++) { const g = this.jars[i].group, s = g.scale.x, at = (dx, dy) => { q.set(g.position.x + dx * s, dy * s, g.position.z).project(c); return [(q.x + 1) / 2 * b.width, (1 - q.y) / 2 * b.height]; }, [l, low] = at(-1.02, 0), [r, top] = at(1.02, 2.4); if (x > l && x < r && y > top && y < low + 12) return i; } return -1; }
   // Mouse, finger and keyboard: a drag to the side turns a jar, a tap lights it, the page still scrolls up and down.
   hands() {
-    const el = this.canvas; el.style.touchAction = "pan-y"; let on = null; const place = (e) => { const b = el.getBoundingClientRect(); return [e.clientX - b.left, e.clientY - b.top, b.width]; };
+    const el = this.canvas; el.style.touchAction = "pan-y pinch-zoom"; let on = null; const place = (e) => { const b = el.getBoundingClientRect(); return [e.clientX - b.left, e.clientY - b.top, b.width]; };
     el.addEventListener("pointerdown", (e) => { if (e.button) return; const [x, y] = place(e), slot = this.under(x, y); if (slot < 0) return; on = { id: e.pointerId, slot, x, x0: x, y0: y, time: e.timeStamp, speed: 0, drag: false }; });
     el.addEventListener("pointermove", (e) => { const [x, y] = place(e); if (!on) { if (e.pointerType === "mouse") el.style.cursor = this.under(x, y) < 0 ? "" : "grab"; return; } if (e.pointerId !== on.id) return;
       if (!on.drag && Math.abs(x - on.x0) > 6) { on.drag = true; on.x = x; try { el.setPointerCapture(on.id); } catch { /* gone */ } this.grab(on.slot); el.style.cursor = "grabbing"; }

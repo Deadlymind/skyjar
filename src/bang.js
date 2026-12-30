@@ -1,6 +1,7 @@
 // The sound of a firework, computed from numbers: bang(48000, { kind, away, seed }) gives one channel of samples.
 // away: metres. Far away means: duller (air swallows the high part), softer, with more echo from houses and hills.
 // The delay (away / 343 seconds) is not in the samples: start them that much later than the light.
+export const RISE = 0.75; // seconds: the way of a rocket up to its light
 export const late = (away, celsius = 5) => away / (331.3 * Math.sqrt(1 + celsius / 273.15));
 
 const random = (s) => () => { s = (s + 0x6d2b79f5) | 0; let t = Math.imul(s ^ (s >>> 15), 1 | s); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };

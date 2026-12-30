@@ -230,7 +230,7 @@ class Film {
     })
     return list
   }
-  close() { this.stop(); if (this.video.src === this.address) { this.video.pause(); this.video.removeAttribute('src'); this.video.load() } URL.revokeObjectURL(this.address) }
+  close() { this.closed = true; this.stop(); if (this.video.src === this.address) { this.video.pause(); this.video.removeAttribute('src'); this.video.load() } URL.revokeObjectURL(this.address) }
 }
 
 // Makes the small pictures for the finder.

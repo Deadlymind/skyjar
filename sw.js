@@ -1,18 +1,20 @@
 // Lets the app open without a connection after the first visit.
 // With a connection everything comes from the web, so nobody is stuck with an old version.
 // tools/offline.mjs writes the next two lines.
-const version = "0d0ad9a89b";
-const files = ["./","app.webmanifest","example.json","example.mp4","fonts/outfit.woff2","icon-180.png","icon-192.png","icon-512.png","icon.svg","src/app.js","src/bang.js","src/box.js","src/burst.js","src/clearest.js","src/clip.js","src/drawings.js","src/ear.js","src/film.js","src/finder.js","src/flower.js","src/heights.js","src/kinds.js","src/line.js","src/link.js","src/look.js","src/metres.js","src/reader.js","src/ring.js","src/round.js","src/shape.js","src/share.js","src/shelf.js","src/sill.js","src/sound.js","src/speaker.js","src/steady.js","src/take.js","src/tapped.js","src/taught.js","src/why.js","src/words.js","src/worker.js","src/worth.js","styles/main.css","vendor/three.core.js","vendor/three.module.min.js"];
+const version = "a87685aa8d";
+const files = ["./","app.webmanifest","example.json","example.mp4","fonts/outfit.woff2","icon-180.png","icon-192.png","icon-512.png","icon.svg","pictures/sill-phone.webp","pictures/sill-square.webp","pictures/sill-wide.webp","src/app.js","src/bang.js","src/box.js","src/burst.js","src/clearest.js","src/clip.js","src/ear.js","src/film.js","src/finder.js","src/flower.js","src/heights.js","src/kinds.js","src/line.js","src/link.js","src/look.js","src/metres.js","src/reader.js","src/ring.js","src/round.js","src/shape.js","src/share.js","src/shelf.js","src/sill.js","src/sound.js","src/speaker.js","src/steady.js","src/steps.js","src/take.js","src/tapped.js","src/taught.js","src/why.js","src/words.js","src/worker.js","src/worth.js","styles/main.css","vendor/three.core.js","vendor/three.module.min.js"];
 
-const name = "app-" + version;
+// The example film is large. It comes last, and if it does not get through, everything else works all the same.
+const name = "app-" + version, big = files.filter((file) => file.endsWith(".mp4")), anew = (file) => new Request(file, { cache: "no-cache" });
 self.addEventListener("install", (event) => event.waitUntil((async () => {
   const cache = await caches.open(name);
-  await cache.addAll(files.map((file) => new Request(file, { cache: "no-cache" })));
+  await cache.addAll(files.filter((file) => !big.includes(file)).map(anew));
   await self.skipWaiting();
 })()));
 self.addEventListener("activate", (event) => event.waitUntil((async () => {
   for (const key of await caches.keys()) if (key !== name) await caches.delete(key);
   await self.clients.claim();
+  await (await caches.open(name)).addAll(big.map(anew)).catch(() => 0);
 })()));
 self.addEventListener("fetch", (event) => {
   const { request } = event, url = new URL(request.url);

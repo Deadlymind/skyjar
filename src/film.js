@@ -267,7 +267,7 @@ export function watchFilm(width, height, log = null) {
     return alone(found)
   }
 
-  return { picture, end, all }
+  return { picture, end, all, shift: () => ({ x: past.at(-1)?.x ?? 0, y: past.at(-1)?.y ?? 0 }) }
 }
 
 function rayTable(reach) {

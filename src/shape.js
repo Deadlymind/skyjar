@@ -228,6 +228,26 @@ function size(look) {
   }
 }
 
+// Half the width at the end, by the kind: a ring by its long axis, bursts of few arms by their own
+// two sides, the others mostly as balls. And how sure it is within ten percent: when the ways to
+// measure it agree. Counted on evenings of the program.
+export function widthOf({ ball, aside, mix, ring, fit, seen, end, unit }, kind, kindSure) {
+  if (!ball) return { radius: 6 * unit, sure: 0 }
+  const arms = kind === 'willow' || kind === 'palm', best = kind === 'ring' ? ring?.long : arms ? aside : mix
+  const radius = best > 0 ? best : mix > 0 ? mix : ball
+  const off = other => other > 0 && radius > 0 ? Math.min(0.6, Math.abs(Math.log(radius / other))) : 0.6
+  const points = -1.223 + 3.348 * cut(fit, 0, 0.8) + 0.614 * seen - 0.761 * off(ball) - 1.026 * off(ring?.long) + 0.321 * Math.log(end) + 0.535 * kindSure - (kind === 'ring' ? 0.503 : arms ? 0.66 : 0)
+  return { radius, sure: 1 / (1 + Math.exp(-points)) }
+}
+
+// How it opened: [seconds, pixels], ten times a second.
+export function curveOf({ end, tau = 0.3 }, radius) {
+  const list = []
+  for (let t = 0.1; t < end; t += 0.1) list.push([+t.toFixed(1), radius * run(t, tau) / run(end, tau)])
+  list.push([end, radius])
+  return list
+}
+
 // The stars on the right and on the left, chosen together: they slow down alike and are nearly
 // equally far.
 function bothSides(tries, sizes, first) {

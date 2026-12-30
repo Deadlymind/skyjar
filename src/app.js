@@ -1,3 +1,4 @@
+import { mountFrame } from './frame.mjs'
 import { RISE } from './bang.js'
 import { clearest } from './clearest.js'
 import { Ear } from './ear.js'
@@ -874,6 +875,23 @@ function drawExact() {
 }
 
 // ---- the shelf: a row of windows, one jar in each ----
+const backup = $('#backup'), result = $('#file-status')
+$('#export').onclick = async () => {
+  try {
+    const file = new File([shelf.file()], 'skyjar.json', { type: 'application/json' })
+    await give(file, {})
+  } catch { result.textContent = say('sendFailed') }
+}
+$('#import').onclick = () => backup.click()
+backup.onchange = async () => {
+  const file = backup.files[0]
+  if (!file) return
+  backup.value = ''
+  try {
+    const added = file.size > 2_000_000 ? 'badShelf' : shelf.merge(await file.text())
+    result.textContent = typeof added === 'number' ? (added ? say('shelfAdded', { n: added }) : say('allHere')) : say(added)
+  } catch { result.textContent = say('badShelf') }
+}
 const photos = new Map(), wanted = []
 let painting = 0
 const looker = 'IntersectionObserver' in window ? new IntersectionObserver(list => { for (const { isIntersecting, target } of list) if (isIntersecting) { looker.unobserve(target); wanted.push(target); paintNext() } }, { rootMargin: '300px' }) : null
@@ -882,6 +900,7 @@ function paintNext() {
   if (document.hidden || painting || !wanted.length || (!Sill && !flat())) return
   painting = setTimeout(() => {
     painting = 0
+    if (!wanted.length || document.hidden) return
     const el = wanted.shift(), { jar, pane } = el
     if (el.isConnected) {
       const key = JSON.stringify([jar.kind, jar.colors, jar.seed, pane % 3])
@@ -894,9 +913,10 @@ function paintNext() {
 document.addEventListener('visibilitychange', paintNext)
 const jarName = j => j.own || nameFor(j.names, j.kind)
 function drawShelf() {
-  const { jars } = shelf, box = $('#shelf'), row = $('.panes')
-  box.hidden = $('#to-shelf').hidden = !jars.length && !shelf.removed.length
+  const { jars } = shelf, row = $('.panes')
+  $('#export').hidden = !jars.length
   looker?.disconnect(); wanted.length = 0
+  clearTimeout(painting); painting = 0
   const note = $('.undo')
   note.replaceChildren()
   for (const entry of shelf.removed) {
@@ -997,7 +1017,7 @@ async function copy(text) {
 // Links inside the page only scroll: they are no steps of the browser. The name of the app leads home.
 document.addEventListener('click', e => {
   const a = e.target.closest?.('a')
-  if (!a || e.defaultPrevented || e.button || e.ctrlKey || e.metaKey || e.shiftKey) return
+  if (!a || a.hasAttribute('data-switch') || e.defaultPrevented || e.button || e.ctrlKey || e.metaKey || e.shiftKey) return
   if (a.className === 'mark') { e.preventDefault(); if (now.name !== 'example') { steps.on(); ++turn; if (['opening', 'reading', 'tap'].includes(now.name) && now.film) shut(); rest(); showExampleJars(); go('example') } return scrollTo({ top: 0, behavior: calm ? 'auto' : 'smooth' }) }
   const to = a.hash && a.pathname === location.pathname && a.origin === location.origin && document.getElementById(a.hash.slice(1))
   if (!to) return
@@ -1045,7 +1065,6 @@ async function start() {
   window.ready = true
 }
 start()
-// The copy for days without a connection is made last, and not where somebody saves data.
-if ('serviceWorker' in navigator && location.protocol === 'https:' && !navigator.connection?.saveData) addEventListener('load', () => setTimeout(() => navigator.serviceWorker.register('sw.js').catch(() => {}), 4000)) // a browser may refuse it: then the page only needs the internet
+mountFrame(words, { pending: () => !!reel || ['opening', 'reading', 'name'].includes(now.name) || now.changeFailed || now.giftFailed })
 addEventListener('online', () => prepare().catch(() => 0))
 window.skyjar = { now, line, steps, choose, openFile, tested, get sill() { return sill } }

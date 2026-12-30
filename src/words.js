@@ -1,19 +1,23 @@
 // Every word that a visitor can see stands here, so that other languages can follow.
 export const words = {
+  nameplate: 'SkyJar',
+  newDesign: 'New design',
+  language: 'Language',
+  cookie: 'If you change the design with the button at the top, a cookie remembers your choice for a year, in all Loadout apps. It holds nothing else, and changing back deletes it.',
   title: 'SkyJar. Film a firework, keep it in a jar',
   head: 'Film a firework. Keep it in a jar.',
-  lead: 'SkyJar watches your film, listens how late the bang comes, and tells you how far away each burst was.',
+  lead: 'Match the flash to the bang to see how far away each burst was.',
   open: 'Open a film',
   another: 'Open another film',
   example: 'See an example',
-  made: 'These jars come from a film that a computer program made.',
+  made: 'These jars come from a computer-made film.',
   madeFilm: 'A computer program made this film, so nothing of it goes to your shelf.',
   drop: 'Drop the film here',
   dropHint: 'You can also drop a film anywhere on this page.',
   skip: 'Skip to the tool',
   noScript: 'SkyJar runs inside your browser, as a program in JavaScript. Please switch it on for this page.',
-  anew: 'The page was loaded anew, so your film has to be opened once more. Jars that were finished stand on your shelf.',
-  flat: 'This device cannot show the jars in 3D, so you see a drawing. Everything else works.',
+  anew: 'The page reloaded. Open the film again to continue. Saved jars are on your shelf.',
+  flat: 'This device shows a drawing. Turning the jar and saving a clip need 3D.',
 
   navHow: 'How to film tonight',
   navShelf: 'Your shelf',
@@ -190,7 +194,7 @@ export const words = {
 
   // Sending
   sendHead: 'Send this jar',
-  sendText: 'The link holds only numbers: kind, colours, distance and the name. Your film stays here.',
+  sendText: 'Your link includes the jar’s name, date and measurements. Your film stays here.',
   sendLink: 'Copy the link',
   sendCopied: 'The link is copied',
   sendShare: 'Send the link',
@@ -207,13 +211,19 @@ export const words = {
 
   // The shelf
   shelfHead: 'Your shelf',
-  shelfText: 'The jars of your evenings. They stay on this device, only as numbers.',
+  shelfText: 'This device keeps up to 400 jars and the last 400 you took away. A saved file includes the jars still on the shelf.',
+  saveShelf: 'Save shelf as a file',
+  readShelf: 'Open a shelf file',
+  badShelf: 'Choose a SkyJar shelf file of up to 2 MB.',
+  tooMany: 'These jars won’t fit. The limit is 400. Save the shelf before making room.',
+  shelfAdded: { one: 'Added one jar.', other: 'Added {n} jars.' },
+  allHere: 'All these jars are already here.',
   shelfLight: 'Light it: {name}',
   shelfRemove: 'Take away: {name}',
   shelfTake: 'Take away',
   shelfGone: '{name} is gone.',
   shelfUndo: 'Put it back',
-  shelfFull: 'Your shelf holds 400 jars. We moved {name} to the list below the shelf. You can put it back.',
+  shelfFull: 'The shelf is full. We moved {name} to the list below the shelf.',
   noChange: 'Couldn’t change your shelf. Your saved jars are still there.',
   restoreJar: 'Put {name} back',
 
@@ -238,12 +248,15 @@ export const words = {
   ],
   testHead: 'How it was tested',
   test: 'It was tried on films of four real fireworks that it had never seen. It found about 7 of 10 clear bursts, and about 8 of 10 that it was sure of were real. That is why it asks you. Nobody has measured the distances there, so those were tested with evenings that a computer program made: in {evenings} of them, {right} of {numbers} distances that it gave without asking were right, within five percent or 15 metres. In about half of these evenings it had to ask for your ear. Nobody has used it on a real evening yet. If yours goes wrong, please say so on GitHub.',
-  privacyHead: 'Where your film goes',
-  privacy: 'Nowhere. The film is read inside your browser and is never sent to anybody. The shelf keeps some numbers for each jar on this device, not the film. There is no account, and nobody counts you.',
-
+  helpHead: 'How it works',
+  helpOpen: 'Open a film. Choose a minute if the film is longer.',
+  helpChoose: 'Check the rings around the bursts. Tap one we missed or take a wrong one away.',
+  helpListen: 'Match the flash to the bang to estimate the distance. Name your jar and send it or keep it on your shelf.',
+  privacyHead: 'Privacy',
+  privacy: 'SkyJar loads the app and example from this site. Your film stays in your browser. The shelf keeps jar details and names on this device. Anyone you send a link to can read that jar’s details, including its name and date. A clip can include sound from the film.',
   footer: 'Made by Deadlymind. Free, without account and without ads.',
-  code: 'The code on GitHub',
-  more: 'More free apps',
+  code: 'GitHub',
+  more: 'Loadout',
 }
 export const tested = { evenings: 136, right: 233, numbers: 241 }
 

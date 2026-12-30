@@ -9,6 +9,10 @@
 <link rel="canonical" href="https://skyjar.deadlymind.com/">
 <meta property="og:title" content="SkyJar. Film a firework, keep it in a jar">
 <meta property="og:description" content="The app listens how late the bang comes and tells you how far away each burst was.">
+<meta property="og:type" content="website">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta name="twitter:image" content="https://skyjar.deadlymind.com/share.jpg">
 <meta property="og:image" content="https://skyjar.deadlymind.com/share.jpg">
 <meta property="og:url" content="https://skyjar.deadlymind.com/">
 <meta name="twitter:card" content="summary_large_image">
@@ -18,7 +22,7 @@
 <link rel="preload" href="fonts/outfit.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="styles/main.css">
 <!-- tools/page.mjs writes the next line, and all words of this page out of src/words.js -->
-<link rel="modulepreload" href="src/app.js"><link rel="modulepreload" href="src/bang.js"><link rel="modulepreload" href="src/clearest.js"><link rel="modulepreload" href="src/ear.js"><link rel="modulepreload" href="src/speaker.js"><link rel="modulepreload" href="src/flower.js"><link rel="modulepreload" href="src/heights.js"><link rel="modulepreload" href="src/line.js"><link rel="modulepreload" href="src/look.js"><link rel="modulepreload" href="src/metres.js"><link rel="modulepreload" href="src/reader.js"><link rel="modulepreload" href="src/box.js"><link rel="modulepreload" href="src/take.js"><link rel="modulepreload" href="src/ring.js"><link rel="modulepreload" href="src/round.js"><link rel="modulepreload" href="src/clip.js"><link rel="modulepreload" href="src/share.js"><link rel="modulepreload" href="src/link.js"><link rel="modulepreload" href="src/shelf.js"><link rel="modulepreload" href="src/words.js"><link rel="modulepreload" href="src/steps.js"><link rel="modulepreload" href="src/worth.js">
+<link rel="modulepreload" href="src/app.js"><link rel="modulepreload" href="src/frame.mjs"><link rel="modulepreload" href="src/bang.js"><link rel="modulepreload" href="src/clearest.js"><link rel="modulepreload" href="src/ear.js"><link rel="modulepreload" href="src/speaker.js"><link rel="modulepreload" href="src/flower.js"><link rel="modulepreload" href="src/heights.js"><link rel="modulepreload" href="src/line.js"><link rel="modulepreload" href="src/look.js"><link rel="modulepreload" href="src/metres.js"><link rel="modulepreload" href="src/reader.js"><link rel="modulepreload" href="src/box.js"><link rel="modulepreload" href="src/take.js"><link rel="modulepreload" href="src/ring.js"><link rel="modulepreload" href="src/round.js"><link rel="modulepreload" href="src/clip.js"><link rel="modulepreload" href="src/share.js"><link rel="modulepreload" href="src/link.js"><link rel="modulepreload" href="src/shelf.js"><link rel="modulepreload" href="src/words.js"><link rel="modulepreload" href="src/steps.js"><link rel="modulepreload" href="src/worth.js">
 <script>if(location.hash.startsWith('#j='))document.documentElement.dataset.receiving=''</script>
 <script type="module" src="src/app.js"></script>
 </head>
@@ -38,10 +42,12 @@
 </svg>
 <a class="skip" href="#words" data-say="skip">Skip to the tool</a>
 <header>
-  <a class="mark" href="./">SkyJar</a>
+  <a class="mark" href="./" data-say="nameplate">SkyJar</a>
   <nav>
-    <a href="#shelf" data-say="navShelf" id="to-shelf" hidden>Your shelf</a>
-    <a href="#how" data-say="navHow">How to film tonight</a>
+    <a href="#shelf" data-say-label="navShelf" aria-label="Your shelf" id="to-shelf"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 21h18M4 17V8h6v9zM14 17V5h6v12z"/></svg><span data-say="navShelf">Your shelf</span></a>
+    <a href="#how" data-say-label="navHow" aria-label="How to film tonight"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M9 9a3 3 0 1 1 4 3c-1 .4-1 1-1 2m0 2.6v.1"/></svg><span data-say="navHow">How to film tonight</span></a>
+    <a data-switch href="?look=new-kept" rel="noopener" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="3"/><path d="M10 3v18m0-11h11"/></svg><span data-say="newDesign">New design</span></a>
+    <label class="language"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><ellipse cx="12" cy="12" rx="4" ry="9"/><path d="M3 12h18"/></svg><select data-language data-say-label="language" aria-label="Language"></select></label>
   </nav>
 </header>
 <main>
@@ -58,10 +64,10 @@
     <canvas id="sill" tabindex="0" role="img"></canvas>
     <div id="words">
       <h1 data-say="head">Film a firework. Keep it in a jar.</h1>
-      <p class="lead" data-say="lead">SkyJar watches your film, listens how late the bang comes, and tells you how far away each burst was.</p>
+      <p class="lead" data-say="lead">Match the flash to the bang to see how far away each burst was.</p>
       <div class="go"><label class="main" for="file"><svg aria-hidden="true"><use href="#i-film"/></svg><span data-say="open">Open a film</span></label><a class="second" href="#example" data-say="example">See an example</a></div>
       <noscript><style>.go { display: none !important; }</style><p class="lead" data-say="noScript">SkyJar runs inside your browser, as a program in JavaScript. Please switch it on for this page.</p></noscript>
-      <p class="made"><span data-say="made">These jars come from a film that a computer program made.</span> <span class="mouse" data-say="dropHint">You can also drop a film anywhere on this page.</span></p>
+      <p class="made"><span data-say="made">These jars come from a computer-made film.</span> <span class="mouse" data-say="dropHint">You can also drop a film anywhere on this page.</span></p>
     </div>
     <input id="file" type="file" accept="video/*" autocomplete="off" hidden>
     <p id="status" class="hide" role="status"></p>
@@ -72,13 +78,21 @@
     <div id="line" role="group" data-say-label="line" aria-label="The time line of the film. Above the bursts, below the sound."></div>
     <p id="tell" aria-live="polite"></p>
   </section>
-  <section id="shelf" hidden>
+  <section id="shelf">
     <h2 data-say="shelfHead" tabindex="-1">Your shelf</h2>
-    <p class="quiet" data-say="shelfText">The jars of your evenings. They stay on this device, only as numbers.</p>
+    <p class="quiet" data-say="shelfText">This device keeps up to 400 jars and the last 400 you took away. A saved file includes the jars still on the shelf.</p>
+    <div class="links">
+      <button type="button" class="link" id="export" data-say="saveShelf" hidden>Save shelf as a file</button>
+      <button type="button" class="link" id="import" data-say="readShelf">Open a shelf file</button>
+      <input id="backup" type="file" accept=".json,application/json" hidden>
+    </div>
+    <p id="file-status" role="status"></p>
     <div class="panes" role="list"></div>
     <div class="undo" role="status"></div>
   </section>
   <section id="how">
+    <h2 data-say="helpHead" tabindex="-1">How it works</h2>
+    <ol class="steps"><li data-say="helpOpen">Open a film. Choose a minute if the film is longer.</li><li data-say="helpChoose">Check the rings around the bursts. Tap one we missed or take a wrong one away.</li><li data-say="helpListen">Match the flash to the bang to estimate the distance. Name your jar and send it or keep it on your shelf.</li></ol>
     <h2 data-say="howHead">How to film tonight</h2>
     <ol class="tips">
       <li><div class="drawing"><svg viewBox="0 0 168 112" aria-hidden="true"><rect width="168" height="112" rx="12" fill="#0a1026"/><g fill="none" stroke="#c9d3f7" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 92h140" stroke="#5b6796"/><path d="M88 92V58c0-11 7-18 19-18s19 7 19 18v34"/><path d="M99 40v-5a8 8 0 0 1 16 0v5M95 66h24v15H95z"/><path d="m45.5 88.5 31-37 5.5 4.6-31 37z"/><path d="M50 40 28 22M40 47 20 40" stroke="#5b6796" stroke-dasharray="1 6"/><path stroke="#ffc96b" d="M26.9 24.0L33.0 24.0M26.0 26.9L30.9 30.5M23.5 28.7L25.4 34.5M20.5 28.7L18.6 34.5M18.0 26.9L13.1 30.5M17.1 24.0L11.0 24.0M18.0 21.1L13.1 17.5M20.5 19.3L18.6 13.5M23.5 19.3L25.4 13.5M26.0 21.1L30.9 17.5"/></g></svg></div><div><h3>Lean the phone against something</h3><p>A wall, a rail, a rucksack. A picture that stands still helps most.</p></div></li>
@@ -92,10 +106,10 @@
   </section>
   <section class="small">
     <div><h2 data-say="canHead">What it can, and what it cannot</h2><div id="can"><p>It finds bursts that open in the sky: round ones, rings, willows, palms and crackling ones. It does not find fountains and firecrackers on the ground.</p><p>The distance comes from the time between light and bang, with the speed of sound for the temperature you give. It is about as good as five percent. Fireworks nearer than 100 metres can be 20 percent off.</p><p>It shows a distance only when it is sure. Otherwise it lets you listen, or gives none.</p><p>Width and height are rounded and say "about". Nobody knows the lens of every phone.</p></div></div>
-    <div><h2 data-say="testHead">How it was tested</h2><p id="tested">It was tried on films of four real fireworks that it had never seen. It found about 7 of 10 clear bursts, and about 8 of 10 that it was sure of were real. That is why it asks you. Nobody has measured the distances there, so those were tested with evenings that a computer program made: in 136 of them, 233 of 241 distances that it gave without asking were right, within five percent or 15 metres. In about half of these evenings it had to ask for your ear. Nobody has used it on a real evening yet. If yours goes wrong, please say so on GitHub.</p><h2 data-say="privacyHead">Where your film goes</h2><p data-say="privacy">Nowhere. The film is read inside your browser and is never sent to anybody. The shelf keeps some numbers for each jar on this device, not the film. There is no account, and nobody counts you.</p></div>
+    <div><h2 data-say="testHead">How it was tested</h2><p id="tested">It was tried on films of four real fireworks that it had never seen. It found about 7 of 10 clear bursts, and about 8 of 10 that it was sure of were real. That is why it asks you. Nobody has measured the distances there, so those were tested with evenings that a computer program made: in 136 of them, 233 of 241 distances that it gave without asking were right, within five percent or 15 metres. In about half of these evenings it had to ask for your ear. Nobody has used it on a real evening yet. If yours goes wrong, please say so on GitHub.</p><h2 id="privacy" tabindex="-1" data-say="privacyHead">Privacy</h2><p data-say="cookie">If you change the design with the button at the top, a cookie remembers your choice for a year, in all Loadout apps. It holds nothing else, and changing back deletes it.</p><p data-say="privacy">SkyJar loads the app and example from this site. Your film stays in your browser. The shelf keeps jar details and names on this device. Anyone you send a link to can read that jar’s details, including its name and date. A clip can include sound from the film.</p></div>
   </section>
 </main>
-<footer><p data-say="footer">Made by Deadlymind. Free, without account and without ads.</p><p><a href="https://github.com/Deadlymind/skyjar" data-say="code">The code on GitHub</a><a href="https://deadlymind.com/en/loadout" data-say="more">More free apps</a></p></footer>
+<footer><p data-say="footer">Made by Deadlymind. Free, without account and without ads.</p><p><a href="#privacy" data-say="privacyHead">Privacy</a><a href="https://github.com/Deadlymind/skyjar" data-say="code">GitHub</a><a href="https://deadlymind.com/en/loadout" data-say="more">Loadout</a></p></footer>
 <div id="paper" aria-hidden="true"></div>
 </body>
 </html>

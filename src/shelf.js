@@ -75,6 +75,21 @@ export const shelf = {
   get jars() { return list },
   get removed() { return removed },
   works: () => available,
+  file() { return JSON.stringify({ skyjar: 1, jars: list }) },
+  merge(text) {
+    try {
+      if (text.length > 2_000_000) return 'badShelf'
+      const raw = JSON.parse(text)
+      if (raw?.skyjar !== 1 || !Array.isArray(raw.jars) || !raw.jars.length || raw.jars.length > MOST) return 'badShelf'
+      const jars = raw.jars.map(clean)
+      if (jars.some(j => !j?.id) || unique(jars).length !== jars.length) return 'badShelf'
+      if (!read()) return 'noChange'
+      const ids = new Set(list.map(j => j.id))
+      const fresh = jars.filter(j => !ids.has(j.id))
+      if (fresh.length + list.length > MOST) return 'tooMany'
+      return !fresh.length || commit([...fresh, ...list]) ? fresh.length : 'noChange'
+    } catch { return 'badShelf' }
+  },
   // Use the latest shelf, including changes made in another tab.
   put(jars, film = '') {
     if (!read() || jars.length > MOST) return false

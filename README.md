@@ -6,7 +6,13 @@ Use it at https://skyjar.deadlymind.com
 
 ![A windowsill at night. In a glass jar burns a golden willow, its paper label says 790 metres away](share.jpg)
 
-Everything happens in your browser. The film is never sent to anybody. The shelf keeps a few numbers for every jar on your device, not the film.
+Everything happens in your browser. The film is never sent to anybody. The shelf stores jar measurements, colours, names and dates on this device. A shared link contains those details. The film stays in the browser. A clip can include sound from it.
+
+## Keeping jars
+
+The shelf holds 400 jars. **Take away** moves one into the recovery list below the shelf. It works after a reload. The oldest jar moves there when the shelf fills up, and restoring a jar to a full shelf moves another one out. The list remembers up to 400 removed jars. Clearing browser data removes both lists.
+
+Choose **Save shelf as a file** to take the active jars to another device. **Open a shelf file** reads a SkyJar JSON file, keeps existing jars with matching IDs and refuses a file that would push the shelf over 400. Save a picture before leaving if the browser blocks storage. Reopen an unfinished film after a reload.
 
 ## What it does
 
@@ -76,6 +82,8 @@ node tools/serve.mjs
 Then open http://localhost:4424.
 
 ## Tests
+
+`node test/shelf.mjs` checks shelf recovery, failed saves, two tabs, backup import and the numbers in shared links.
 
 `node test/all.mjs` runs all tests in about a minute. Each measurement has a control, for example a finder that calls everything a burst: it has to fail.
 

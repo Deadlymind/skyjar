@@ -9,7 +9,10 @@ globalThis.localStorage = {
 }
 globalThis.window = new EventTarget()
 globalThis.location = new URL('http://127.0.0.1:4424/')
-const tab = async () => (await import('../src/shelf.js?tab=' + ++counter)).shelf
+const tab = async () => {
+  globalThis.window = new EventTarget()
+  return (await import('../src/shelf.js?tab=' + ++counter)).shelf
+}
 const jar = i => ({ id: 'f/' + i, own: 'Jar ' + i, kind: 'palm', colors: ['#ee8844'], names: ['gold'], seed: 11, delay: 0.9501, distance: 324.9 })
 const fill = n => Array.from({ length: n }, (_, i) => jar(i + 1))
 const reset = n => { full = false; data.clear(); data.set('skyjar.shelf', JSON.stringify(fill(n))) }
@@ -70,4 +73,26 @@ test('capacity keeps the oldest jar recoverable', async () => {
   a.back(a.removed[0])
   assert.ok(saved().some(j => j.id === 'f/400'))
   assert.equal(saved().length, 400)
+})
+test('a portable shelf preserves work and never overwrites existing jars', async () => {
+  reset(3)
+  const a = await tab(), file = a.file()
+  reset(0)
+  const b = await tab()
+  assert.equal(b.merge(file), 3)
+  assert.deepEqual(saved().map(j => j.own), ['Jar 1', 'Jar 2', 'Jar 3'])
+  assert.equal(b.change('f/1', { own: 'Edited' }), true)
+  assert.equal(b.merge(file), 0)
+  assert.equal(saved()[0].own, 'Edited')
+  const before = saved()
+  for (const invalid of ['', '[]', '{"skyjar":1,"jars":[null]}', file.slice(0, -3)]) {
+    assert.equal(b.merge(invalid), 'badShelf')
+    assert.deepEqual(saved(), before)
+  }
+  reset(400)
+  const c = await tab()
+  c.put([jar(401)])
+  const full = saved()
+  assert.equal(c.merge(JSON.stringify({ skyjar: 1, jars: [jar(500)] })), 'tooMany')
+  assert.deepEqual(saved(), full)
 })

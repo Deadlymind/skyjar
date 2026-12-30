@@ -170,6 +170,25 @@ footer p:last-child { flex-wrap: wrap; gap: 0 24px; }
   .mark { font-size: min(1.56rem, 3.65vw); }
   body:not([data-cinema]) #words { padding-bottom: 14px; }
 }
+
+[hidden], .panes:empty { display: none !important; }
+header nav { align-items: center; gap: clamp(8px, 1.8vw, 26px); }
+header nav :is(a, label) { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 44px; min-width: 44px; position: relative; }
+nav svg { width: 22px; height: 22px; stroke: currentColor; fill: none; stroke-width: 1.85; stroke-linecap: round; stroke-linejoin: round; }
+nav a:not([data-switch]) svg { display: none; }
+.language select { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; cursor: pointer; }
+.language:focus-within { outline: 3px solid var(--gold); border-radius: 4px; }
+.steps { max-width: 40em; margin-block: 1.2em 3.5em; padding-inline-start: 1.3em; }
+.steps li { padding: 0.3em 0 0.3em 0.35em; }
+#shelf .links { margin-block-start: 12px; }
+#privacy { scroll-margin-top: 1.5em; }
+@media (max-width: 1399px) { header [data-switch] span { display: none; } }
+@media (max-width: 53em), (max-height: 560px) {
+  header nav { gap: 0; }
+  header nav a:not([data-switch]) svg { display: block; }
+  header nav a span { display: none; }
+}
+@media (max-width: 380px) { header { padding-inline-end: 6px; } }
 @media print { body[data-paper] > :not(#paper) { display: none !important; } body[data-paper] #paper { display: block; } #paper canvas { display: block; width: auto; max-width: 100%; height: auto; max-height: 96vh; margin: auto; } }
 @media (max-width: 480px) { .main, .second { padding: 0 14px; } .drawing { width: 112px; } .tips li { gap: 18px; align-items: start; } h3 { font-size: 1.1875rem; } .links { gap: 0 20px; } }
 @media (prefers-reduced-motion: reduce) { * { animation: none !important; transition: none !important; } html { scroll-behavior: auto; } }

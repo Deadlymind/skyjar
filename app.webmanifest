@@ -1,12 +1,12 @@
 {
-  "name": "APP NAME",
-  "short_name": "APP NAME",
-  "description": "ONE SENTENCE",
+  "name": "SkyJar",
+  "short_name": "SkyJar",
+  "description": "Film a firework, keep it in a jar. The app listens how late the bang comes and tells you how far away each burst was.",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",
-  "background_color": "#ffffff",
-  "theme_color": "#ffffff",
+  "background_color": "#0a1026",
+  "theme_color": "#0a1026",
   "icons": [
     { "src": "icon.svg", "type": "image/svg+xml", "sizes": "any" },
     { "src": "icon-192.png", "type": "image/png", "sizes": "192x192" },

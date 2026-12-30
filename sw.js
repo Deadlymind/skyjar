@@ -1,8 +1,8 @@
 // Lets the app open without a connection after the first visit.
 // With a connection everything comes from the web, so nobody is stuck with an old version.
 // tools/offline.mjs writes the next two lines.
-const version = "";
-const files = [];
+const version = "0d0ad9a89b";
+const files = ["./","app.webmanifest","example.json","example.mp4","fonts/outfit.woff2","icon-180.png","icon-192.png","icon-512.png","icon.svg","src/app.js","src/bang.js","src/box.js","src/burst.js","src/clearest.js","src/clip.js","src/drawings.js","src/ear.js","src/film.js","src/finder.js","src/flower.js","src/heights.js","src/kinds.js","src/line.js","src/link.js","src/look.js","src/metres.js","src/reader.js","src/ring.js","src/round.js","src/shape.js","src/share.js","src/shelf.js","src/sill.js","src/sound.js","src/speaker.js","src/steady.js","src/take.js","src/tapped.js","src/taught.js","src/why.js","src/words.js","src/worker.js","src/worth.js","styles/main.css","vendor/three.core.js","vendor/three.module.min.js"];
 
 const name = "app-" + version;
 self.addEventListener("install", (event) => event.waitUntil((async () => {

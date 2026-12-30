@@ -345,7 +345,7 @@ function arrive({ name, burst: raw }, live, evening) {
   if (calm || !place) land()
   else fly(b, place, land)
 }
-const worthy = live => { const all = [...live.values()], less = small(all); return all.filter(b => !less.has(b)) }
+const worthy = live => { const all = [...live.values()], { width, height } = now.evening.view, less = small(all, Math.max(width, height)); return all.filter(b => !less.has(b)) }
 // How far the hand had moved at a moment, since the first picture: [time, x, y].
 function shiftAt(evening, time) { const list = evening.shifts ?? []; let k = list.length - 1; while (k > 0 && list[k][0] > time) k--; return list[k] ?? [0, 0, 0] }
 // Where a burst stands on the page right now, in the film.
@@ -370,7 +370,7 @@ async function finish(answer, mine) {
   if (film.halt && answer.until > 0) evening.length = Math.max(1, Math.min(evening.length, answer.until + 0.2))
   evening.why = answer.why
   take(evening, answer.bursts)
-  const less = small(evening.bursts); evening.many = less.many
+  const less = small(evening.bursts, Math.max(evening.view.width, evening.view.height)); evening.many = less.many
   for (const b of less) evening.gone.add(keyOf(b))
   if (evening.taps.length) { const h2 = $('h2', panel); if (h2) h2.textContent = say('measuring') }
   let last = -1
@@ -775,4 +775,5 @@ async function start() {
   window.ready = true
 }
 start()
+if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js')
 Object.assign(window, { skyjar: { now, sill, line, choose, openFile, tested } })
